@@ -118,8 +118,19 @@ class ApiClient {
 
       return await response.json();
     } catch (error) {
-      if (error instanceof TypeError && error.message.includes('fetch')) {
-        throw new Error('Network error: Unable to connect to backend');
+      if (error instanceof Error) {
+        // Handle timeout errors
+        if (error.name === 'TimeoutError' || error.message.includes('timeout')) {
+          throw new Error(`Request timed out after ${TIMEOUTS.FETCH / 1000} seconds. Please try again.`);
+        }
+        // Handle abort errors
+        if (error.name === 'AbortError') {
+          throw new Error('Request was cancelled. Please try again.');
+        }
+        // Handle network errors
+        if (error instanceof TypeError && error.message.includes('fetch')) {
+          throw new Error('Network error: Unable to connect to backend');
+        }
       }
       throw error;
     }
@@ -369,8 +380,9 @@ class ApiClient {
 
   async uploadDocument(file: File, orgId: number, projectId: number): Promise<DocumentUploadResponse> {
     console.log('=== UPLOAD DOCUMENT START ===');
-    console.log('File:', file.name, 'Size:', file.size, 'Type:', file.type);
+    console.log('📤 File:', file.name, 'Size:', file.size, 'Type:', file.type);
     console.log('Organization ID:', orgId, 'Project ID:', projectId);
+    console.log('Using UPLOAD timeout:', TIMEOUTS.UPLOAD, 'ms (5 minutes)');
     
     const formData = new FormData();
     formData.append('file', file);
@@ -387,7 +399,9 @@ class ApiClient {
 
     const uploadUrl = API_ENDPOINTS.UPLOAD(projectId);
     console.log('Upload URL:', uploadUrl);
-    console.log('Making fetch request...');
+    
+    const startTime = Date.now();
+    console.log('⏳ Sending upload request...');
 
     try {
       const response = await fetch(uploadUrl, {
@@ -396,10 +410,11 @@ class ApiClient {
           'Authorization': `Bearer ${token}`,
         },
         body: formData,
-        signal: AbortSignal.timeout(TIMEOUTS.FETCH),
+        signal: AbortSignal.timeout(TIMEOUTS.UPLOAD),
       });
 
-      console.log('Fetch completed. Response status:', response.status);
+      const fetchTime = Date.now() - startTime;
+      console.log(`✅ Upload fetch completed in ${fetchTime}ms. Status: ${response.status}`);
       console.log('Response headers:', {
         'content-type': response.headers.get('content-type'),
         'content-length': response.headers.get('content-length'),
@@ -407,7 +422,7 @@ class ApiClient {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('Upload failed with status:', response.status, 'body:', errorText);
+        console.error('❌ Upload failed with status:', response.status, 'body:', errorText);
         try {
           const error = JSON.parse(errorText);
           throw new Error(error.detail || `HTTP ${response.status}`);
@@ -416,12 +431,25 @@ class ApiClient {
         }
       }
 
+      console.log('⏳ Parsing response JSON...');
       const result = await response.json();
-      console.log('Upload successful:', result);
+      const totalTime = Date.now() - startTime;
+      console.log(`✅ Upload successful in ${totalTime}ms:`, result);
       console.log('=== UPLOAD DOCUMENT END ===');
       return result;
     } catch (err) {
-      console.error('Upload error caught:', err);
+      const totalTime = Date.now() - startTime;
+      console.error(`❌ Upload error after ${totalTime}ms:`, err);
+      if (err instanceof Error) {
+        if (err.name === 'TimeoutError' || err.message.includes('timeout')) {
+          console.error('⏱️ Upload timed out after', TIMEOUTS.UPLOAD, 'ms');
+          throw new Error(`Upload timed out after ${TIMEOUTS.UPLOAD / 1000} seconds. Try uploading a smaller file or check your connection.`);
+        }
+        if (err.name === 'AbortError') {
+          console.error('🛑 Upload was aborted');
+          throw new Error('Upload was cancelled. Please try again.');
+        }
+      }
       console.log('=== UPLOAD DOCUMENT ERROR ===');
       throw err;
     }
@@ -514,31 +542,60 @@ class ApiClient {
     });
     
     const url = `${API_ENDPOINTS.PLAYGROUND}?${params.toString()}`;
-    console.log('Playground request URL:', url);
+    console.log('🚀 Playground request starting...');
+    console.log('Query:', query);
+    console.log('Project ID:', projectId);
+    console.log('URL:', url);
+    console.log('Using CHAT_STREAM timeout:', TIMEOUTS.CHAT_STREAM, 'ms (2 minutes)');
     
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(TIMEOUTS.FETCH),
-    });
+    const startTime = Date.now();
+    
+    try {
+      console.log('⏳ Sending fetch request...');
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(TIMEOUTS.CHAT_STREAM),
+      });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Playground error:', response.status, errorText);
-      throw new Error(errorText || `HTTP ${response.status}`);
+      const fetchTime = Date.now() - startTime;
+      console.log(`✅ Fetch completed in ${fetchTime}ms`);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Playground error:', response.status, errorText);
+        throw new Error(errorText || `HTTP ${response.status}`);
+      }
+
+      console.log('⏳ Reading response text...');
+      const text = await response.text();
+      const totalTime = Date.now() - startTime;
+      console.log(`✅ Response received in ${totalTime}ms, length: ${text.length} chars`);
+      console.log('Response preview:', text.substring(0, 200));
+      
+      return {
+        response: text,
+        sources: [],
+      };
+    } catch (error) {
+      const totalTime = Date.now() - startTime;
+      console.error(`❌ Playground request failed after ${totalTime}ms`);
+      if (error instanceof Error) {
+        if (error.name === 'TimeoutError' || error.message.includes('timeout')) {
+          console.error('⏱️ Request timed out after', TIMEOUTS.CHAT_STREAM, 'ms');
+          throw new Error(`Request timed out after ${TIMEOUTS.CHAT_STREAM / 1000} seconds. The server might be processing a complex query.`);
+        }
+        if (error.name === 'AbortError') {
+          console.error('🛑 Request was aborted');
+          throw new Error('Request was cancelled. Please try again.');
+        }
+        console.error('Error details:', error.message);
+      }
+      throw error;
     }
-
-    // Read the streaming text response
-    const text = await response.text();
-    console.log('Playground response:', text);
-    
-    return {
-      response: text,
-      sources: [],
-    };
   }
 }
 

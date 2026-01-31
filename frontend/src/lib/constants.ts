@@ -27,7 +27,7 @@ export const API_ENDPOINTS = {
   DELETE_DOCUMENT: (id: number, projectId: number) => `${API_URL}/projects/${projectId}/documents/${id}`,
   
   // Playground endpoint
-  PLAYGROUND: `${API_URL}/playground`,
+  PLAYGROUND: `${API_URL}/chat`,
 };
 
 export const ROUTES = {
@@ -53,6 +53,7 @@ export const CACHE_KEYS = {
 };
 
 export const TIMEOUTS = {
-  FETCH: 30000, // 30 seconds
-  CHAT_STREAM: 120000, // 2 minutes
+  FETCH: 60000, // 60 seconds (increased for slower requests)
+  CHAT_STREAM: 300000, // 2 minutes
+  UPLOAD: 300000, // 5 minutes (for large file uploads)
 };

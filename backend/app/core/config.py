@@ -79,20 +79,6 @@ class Settings(BaseSettings):
         description="Google Gemini embedding model"
     )
 
-    # =========== MCP (Model Context Protocol) - Oracle SQLcl Server ===========
-    MCP_ORACLE_COMMAND: str = Field(
-        default="npx",
-        description="Command to run Oracle MCP server (usually 'npx' or 'node')"
-    )
-    MCP_ORACLE_ARGS: list = Field(
-        default=["-y", "@modelcontextprotocol/server-sqlcl"],
-        description="Arguments for Oracle MCP server command"
-    )
-    MCP_ORACLE_CONNECTION: str = Field(
-        default="",
-        description="Default Oracle database connection name for MCP"
-    )
-
     # =========== Storage =============
     UPLOAD_DIR: str = Field(
         default="./project_data",
