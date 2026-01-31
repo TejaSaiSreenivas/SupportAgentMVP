@@ -1,0 +1,212 @@
+# src/customer_support_system/config/tasks.yaml
+
+query_classification_task:
+  description: >
+    Analyze the customer's question: "{customer_query}"
+    
+    Determine the query type by classifying it into one or more categories:
+    1. **KNOWLEDGE_BASE**: Questions about policies, procedures, product documentation, 
+       how-to guides, troubleshooting steps, feature explanations, historical information
+       Examples: "How do I reset my password?", "What is your return policy?", 
+       "How does feature X work?"
+    
+    2. **REAL_TIME_DATA**: Questions requiring current operational data from Oracle DB 
+       such as order status, account balance, inventory availability, transaction history,
+       shipment tracking, current system status
+       Examples: "Where is my order #12345?", "What is my current account balance?",
+       "Is product X in stock?"
+    
+    3. **HYBRID**: Questions requiring both knowledge base information AND real-time data
+       Examples: "Why was my order delayed and what is the refund policy?",
+       "I can't see my recent transactions, how do I access them?"
+    
+    Consider the conversation context and previous queries from memory to better 
+    understand the customer's intent.
+    
+    Output your classification with confidence scores and reasoning.
+  expected_output: >
+    A structured classification containing:
+    - Query type: KNOWLEDGE_BASE, REAL_TIME_DATA, or HYBRID
+    - Confidence score (0-100%)
+    - Key entities extracted (order numbers, product IDs, account references, etc.)
+    - Recommended data sources and tools
+    - Context summary from conversation history
+    
+    Format as JSON:
+    {
+      "query_type": "KNOWLEDGE_BASE|REAL_TIME_DATA|HYBRID",
+      "confidence": 95,
+      "entities": {"order_id": "12345", "product": "Widget Pro"},
+      "data_sources": ["rag", "oracle_db"],
+      "tools_needed": ["rag_search_tool", "oracle_mcp_tool"],
+      "context_summary": "Customer previously asked about shipping policies",
+      "reasoning": "Query contains order number and asks about current status"
+    }
+  agent: support_coordinator
+  context_variables:
+    - customer_query
+    - conversation_history
+
+knowledge_retrieval_task:
+  description: >
+    Based on the classified query type, retrieve relevant information from the RAG knowledge base.
+    
+    Customer query: "{customer_query}"
+    Classification: {classification_result}
+    
+    If query type is KNOWLEDGE_BASE or HYBRID:
+    1. Construct effective semantic search queries
+    2. Search the RAG knowledge base for relevant documents
+    3. Retrieve top matching documents (top 5-10 results)
+    4. Extract key information that directly addresses the customer's question
+    5. Identify any gaps that might require real-time data
+    
+    If query type is REAL_TIME_DATA only:
+    - Skip this task or return minimal context
+    
+    Use conversation memory to understand if customer needs additional clarification 
+    based on previous interactions.
+  expected_output: >
+    A comprehensive knowledge base response containing:
+    - Direct answer to the customer's question from documentation
+    - Relevant policy details, procedures, or troubleshooting steps
+    - Source document references with confidence scores
+    - Identified information gaps that need real-time data
+    - Related topics the customer might find helpful
+    
+    Format as structured markdown with clear sections.
+  agent: knowledge_specialist
+  context:
+    - query_classification_task
+  conditional: "classification_result.query_type in ['KNOWLEDGE_BASE', 'HYBRID']"
+
+database_query_task:
+  description: >
+    Based on the classified query type, retrieve real-time operational data from Oracle database.
+    
+    Customer query: "{customer_query}"
+    Classification: {classification_result}
+    Extracted entities: {entities}
+    
+    If query type is REAL_TIME_DATA or HYBRID:
+    1. Determine the appropriate Oracle database tables and schema
+    2. Construct safe, efficient SQL queries using extracted entities
+    3. Execute queries through the Oracle MCP tool
+    4. Validate and format the returned data
+    5. Handle errors gracefully (missing records, access issues, etc.)
+    
+    Common query patterns:
+    - Order status: Query ORDERS table with order_id
+    - Account balance: Query ACCOUNTS table with customer_id
+    - Inventory: Query INVENTORY table with product_id
+    - Transaction history: Query TRANSACTIONS table with date range and customer_id
+    - Shipment tracking: Query SHIPMENTS table with tracking_number
+    
+    If query type is KNOWLEDGE_BASE only:
+    - Skip this task or return placeholder
+    
+    Use memory to recall customer identifiers from previous interactions.
+  expected_output: >
+    Real-time data results containing:
+    - Query results formatted in human-readable structure
+    - Current status/values for requested information
+    - Timestamp of data retrieval
+    - Any warnings or exceptions encountered
+    - Data completeness indicator
+    
+    Format as structured data with clear labels:
+    ```
+    Order Status for #12345:
+    - Status: In Transit
+    - Shipped Date: 2026-01-28
+    - Expected Delivery: 2026-02-02
+    - Carrier: FedEx
+    - Tracking: 1Z999AA10123456784
+    - Last Update: 2026-01-31 10:30 AM IST
+    ```
+  agent: data_analyst
+  context:
+    - query_classification_task
+  conditional: "classification_result.query_type in ['REAL_TIME_DATA', 'HYBRID']"
+
+response_generation_task:
+  description: >
+    Synthesize information from all previous tasks into a complete, accurate, and empathetic 
+    customer support response.
+    
+    Original customer query: "{customer_query}"
+    Knowledge base findings: {knowledge_retrieval_result}
+    Real-time data: {database_query_result}
+    Conversation context: {conversation_history}
+    
+    Create a response that:
+    1. Directly answers the customer's question
+    2. Combines RAG knowledge with real-time data seamlessly
+    3. Maintains a professional yet empathetic tone
+    4. Provides actionable next steps if applicable
+    5. Offers proactive help for related concerns
+    6. References specific data points (order numbers, dates, values)
+    7. Acknowledges any limitations or missing information
+    
+    Use conversation memory to:
+    - Reference previous questions/issues discussed
+    - Maintain continuity in the support experience
+    - Personalize the response based on customer history
+    - Avoid repeating information already provided
+    
+    Response guidelines:
+    - Start with a direct answer
+    - Use bullet points for multiple pieces of information
+    - Include specific data (numbers, dates, statuses)
+    - End with helpful next steps or offer further assistance
+    - Maximum 200-300 words unless complexity requires more
+  expected_output: >
+    A natural, conversational customer support response in markdown format.
+    
+    Structure (without explicit section headers):
+    - Begin directly with the answer to the customer's question
+    - Include relevant details naturally in the flow
+    - Use bullet points or numbered lists when presenting multiple items
+    - Provide specific data points (numbers, dates, statuses) inline
+    - End with helpful suggestions or offer further assistance
+    
+    The response should be clean, professional, and ready to send directly to the customer.
+    Do NOT use section headers like "Response:", "Details:", "Next Steps:", etc.
+    Write in a natural, flowing manner as if speaking directly to the customer.
+  agent: response_synthesizer
+  context:
+    - query_classification_task
+    - knowledge_retrieval_task
+    - database_query_task
+  output_file: customer_response.md
+
+conversation_memory_update_task:
+  description: >
+    Update the conversation memory with key information from this interaction.
+    
+    Store:
+    - Customer query and intent
+    - Classification and routing decisions
+    - Data sources used
+    - Key entities identified (customer ID, order numbers, product IDs)
+    - Response provided
+    - Unresolved issues or follow-up needs
+    - Sentiment and satisfaction indicators
+    
+    This memory will be used for:
+    - Maintaining context in multi-turn conversations
+    - Personalizing future responses
+    - Avoiding redundant questions
+    - Tracking issue resolution
+  expected_output: >
+    A memory update confirmation with summary of stored information:
+    - Conversation turn number
+    - Key entities stored
+    - Context markers for future queries
+    - Memory storage status
+  agent: support_coordinator
+  context:
+    - query_classification_task
+    - knowledge_retrieval_task
+    - database_query_task
+    - response_generation_task

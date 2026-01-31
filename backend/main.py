@@ -10,7 +10,7 @@ import logging
 
 from app.core.config import settings
 from app.core.database import init_db, close_db
-from app.api import auth, projects, users, organizations, playground
+from app.api import auth, projects, users, organizations, chat
 from app.services.rag_service import RAGService
 
 # Configure logging
@@ -77,7 +77,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(organizations.router)
 app.include_router(projects.router)
-app.include_router(playground.router)
+app.include_router(chat.router)
 
 # Health check endpoint
 @app.get("/health", tags=["health"])

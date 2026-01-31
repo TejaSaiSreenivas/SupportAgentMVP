@@ -1,0 +1,65 @@
+{
+  "date_filter_templates": {
+    "today": "TRUNC(column_name) = TRUNC(SYSDATE)",
+    "yesterday": "TRUNC(column_name) = TRUNC(SYSDATE) - 1",
+    "this_week": "TRUNC(column_name) >= TRUNC(SYSDATE, 'IW')",
+    "last_week": "TRUNC(column_name) >= TRUNC(SYSDATE, 'IW') - 7 AND TRUNC(column_name) < TRUNC(SYSDATE, 'IW')",
+    "this_month": "TRUNC(column_name) >= TRUNC(SYSDATE, 'MM')",
+    "last_month": "TRUNC(column_name) >= ADD_MONTHS(TRUNC(SYSDATE, 'MM'), -1) AND TRUNC(column_name) < TRUNC(SYSDATE, 'MM')",
+    "this_year": "TRUNC(column_name) >= TRUNC(SYSDATE, 'YYYY')",
+    "last_7_days": "column_name >= TRUNC(SYSDATE) - 7",
+    "last_30_days": "column_name >= TRUNC(SYSDATE) - 30",
+    "last_90_days": "column_name >= TRUNC(SYSDATE) - 90"
+  },
+  "default_filters": {
+    "is_active": "status = 'ACTIVE'",
+    "is_deleted": "is_deleted = 0 OR is_deleted IS NULL",
+    "is_published": "published = 1"
+  },
+  "column_descriptions": {
+    "id": "Unique identifier (Primary Key)",
+    "created_at": "Record creation timestamp",
+    "updated_at": "Last modification timestamp",
+    "created_by": "User who created the record",
+    "modified_by": "User who last modified the record",
+    "status": "Current status of the record",
+    "is_active": "Whether the record is active (1=active, 0=inactive)",
+    "is_deleted": "Soft delete flag (1=deleted, 0=not deleted)",
+    "email": "Email address",
+    "phone": "Phone number",
+    "name": "Display name",
+    "description": "Detailed description",
+    "organization_id": "Foreign key to organization table",
+    "project_id": "Foreign key to project table",
+    "user_id": "Foreign key to user table"
+  },
+  "cache_settings": {
+    "semantic_schema_ttl_seconds": 3600,
+    "faq_cache_ttl_seconds": 3600,
+    "similarity_threshold": 0.85,
+    "max_enum_values": 50
+  },
+  "redis": {
+    "host": "localhost",
+    "port": 5540,
+    "db": 0,
+    "password": null
+  },
+  "sql_generation_guidelines": [
+    "Always use TRUNC() for date comparisons without time",
+    "Use SYSDATE for current date/time, not NOW()",
+    "Use NVL() or NVL2() for NULL handling, not COALESCE()",
+    "Use || for string concatenation, not CONCAT()",
+    "Use UPPER() or LOWER() for case-insensitive comparisons",
+    "Always check for NULL values explicitly when needed",
+    "Use proper Oracle date formats: DD-MON-YYYY, YYYY-MM-DD",
+    "Limit results with ROWNUM or FETCH FIRST n ROWS ONLY",
+    "Use table aliases for better readability",
+    "Always include appropriate WHERE clauses to filter data"
+  ],
+  "common_joins": {
+    "users_organizations": "users.organization_id = organizations.id",
+    "projects_organizations": "projects.organization_id = organizations.id",
+    "projects_users": "projects.created_by = users.id"
+  }
+}
