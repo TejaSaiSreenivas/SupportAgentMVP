@@ -20,11 +20,11 @@ export default function Sidebar() {
 
   return (
     <>
-      <aside className="w-64 bg-white shadow min-h-screen flex flex-col">
+      <aside className="w-64 bg-gradient-to-b from-gray-50 to-white shadow-xl min-h-screen flex flex-col border-r border-gray-200">
         {/* Project Selector */}
-        <div className="p-4 border-b border-gray-200">
-          <label className="block text-xs font-medium text-gray-500 mb-2">
-            CURRENT PROJECT
+        <div className="p-6 border-b border-gray-200 bg-white/50 backdrop-blur-sm">
+          <label className="block text-xs font-bold text-gray-600 mb-3 uppercase tracking-wider">
+            📂 Current Project
           </label>
           {projects.length > 0 ? (
             <>
@@ -34,7 +34,7 @@ export default function Sidebar() {
                   const project = projects.find(p => p.id === Number(e.target.value));
                   setCurrentProject(project || null);
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium bg-white shadow-sm transition-all duration-200 hover:border-blue-300"
               >
                 <option value="">Select a project</option>
                 {projects.map((project) => (
@@ -45,17 +45,17 @@ export default function Sidebar() {
               </select>
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="w-full mt-2 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition text-sm font-medium"
+                className="w-full mt-3 px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 rounded-xl hover:from-blue-100 hover:to-indigo-100 transition-all duration-200 text-sm font-bold shadow-sm hover:shadow-md"
               >
                 + Add Project
               </button>
             </>
           ) : (
             <div className="text-center">
-              <p className="text-sm text-gray-500 mb-2">No projects yet</p>
+              <p className="text-sm text-gray-500 mb-3">No projects yet</p>
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="w-full px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium"
+                className="w-full px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 text-sm font-bold shadow-lg hover:shadow-xl"
               >
                 + Create Project
               </button>
@@ -71,13 +71,13 @@ export default function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-4 py-2 rounded-lg transition ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium ${
                   isActive
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg transform scale-105'
+                    : 'text-gray-700 hover:bg-gradient-to-r hover:from-gray-100 hover:to-gray-50 hover:shadow-md'
                 }`}
               >
-                <span>{item.icon}</span>
+                <span className="text-xl">{item.icon}</span>
                 <span>{item.label}</span>
               </Link>
             );
@@ -128,19 +128,22 @@ function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Create New Project</h2>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in">
+      <div className="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl">
+        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+          <span>🎉</span>
+          <span>Create New Project</span>
+        </h2>
         
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-            {error}
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center gap-2 animate-fade-in">
+            <span>⚠️</span>
+            <span>{error}</span>
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        )}n
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-bold text-gray-700 mb-2">
               Project Name *
             </label>
             <input
@@ -148,41 +151,41 @@ function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-              placeholder="My Project"
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all duration-200"
+              placeholder="My Awesome Project"
               disabled={isLoading}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-bold text-gray-700 mb-2">
               Description
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all duration-200"
               placeholder="Project description (optional)"
               rows={3}
               disabled={isLoading}
             />
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition disabled:opacity-50"
+              className="flex-1 px-4 py-3 border-2 border-gray-300 rounded-xl hover:bg-gray-50 transition-all duration-200 disabled:opacity-50 font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isLoading}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+              className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 disabled:opacity-50 font-semibold shadow-lg hover:shadow-xl"
             >
-              {isLoading ? 'Creating...' : 'Create'}
+              {isLoading ? '⏳ Creating...' : '✨ Create'}
             </button>
           </div>
         </form>
