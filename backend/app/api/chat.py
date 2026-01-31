@@ -7,6 +7,8 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 from typing import Optional
+import json
+import logging
 
 from app.models.user import UserDB
 from app.api.deps import get_current_user
@@ -108,8 +110,17 @@ async def chat(
                     
                     logger.info(f"Chat completed for user {current_user.id}, project {project_id}")
                 else:
+                    # Log full error details for debugging
+                    error_details = {
+                        "error": result.get('error', 'Unknown error'),
+                        "exception": result.get('exception'),
+                        "exception_type": result.get('exception_type'),
+                        "input_received": result.get('input_received') or result.get('filters_received') or result.get('received'),
+                        "developer_note": result.get('developer_note'),
+                        "full_result": result
+                    }
+                    logger.error(f"Error processing query - Full details: {json.dumps(error_details, indent=2, default=str)}")
                     error_msg = f"Error processing query: {result.get('error', 'Unknown error')}"
-                    logger.error(error_msg)
                     yield f"{error_msg}"
             
             except Exception as e:

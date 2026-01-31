@@ -3,81 +3,121 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faChartLine, faFileAlt, faRobot, faBuilding, faCog, faFolder, faPlus, faTimes, faChevronDown, faCheck } from '@fortawesome/free-solid-svg-icons';
 
 export default function Sidebar() {
   const pathname = usePathname();
   const { currentProject, projects, setCurrentProject, loadProjects } = useAuth();
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showProjectDropdown, setShowProjectDropdown] = useState(false);
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: '📊' },
-    { href: '/documents', label: 'Documents', icon: '📄' },
-    { href: '/playground', label: 'Playground', icon: '💬' },
-    { href: '/organization', label: 'Organization', icon: '🏢' },
-    { href: '/settings', label: 'Settings', icon: '⚙️' },
+    { href: '/dashboard', label: 'Dashboard', icon: faChartLine },
+    { href: '/documents', label: 'Documents', icon: faFileAlt },
+    { href: '/playground', label: 'Playground', icon: faRobot },
+    { href: '/organization', label: 'Organization', icon: faBuilding },
+    { href: '/settings', label: 'Settings', icon: faCog },
   ];
 
   return (
     <>
-      <aside className="w-64 bg-gradient-to-b from-gray-50 to-white shadow-xl min-h-screen flex flex-col border-r border-gray-200">
+      <aside className="w-64 bg-white shadow-sm border-r border-gray-200 min-h-screen flex flex-col">
         {/* Project Selector */}
-        <div className="p-6 border-b border-gray-200 bg-white/50 backdrop-blur-sm">
-          <label className="block text-xs font-bold text-gray-600 mb-3 uppercase tracking-wider">
-            📂 Current Project
+        <div className="p-4 border-b border-gray-200">
+          <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase flex items-center gap-2">
+            <FontAwesomeIcon icon={faFolder} className="w-3.5 h-3.5" />
+            Current Project
           </label>
           {projects.length > 0 ? (
             <>
-              <select
-                value={currentProject?.id || ''}
-                onChange={(e) => {
-                  const project = projects.find(p => p.id === Number(e.target.value));
-                  setCurrentProject(project || null);
-                }}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium bg-white shadow-sm transition-all duration-200 hover:border-blue-300"
-              >
-                <option value="">Select a project</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <button
+                  onClick={() => setShowProjectDropdown(!showProjectDropdown)}
+                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm bg-white hover:bg-gray-50 transition-colors flex items-center justify-between text-left"
+                >
+                  <span className="flex items-center gap-2 text-gray-800 font-medium">
+                    <FontAwesomeIcon icon={faFolder} className="w-3.5 h-3.5 text-slate-600" />
+                    {currentProject?.name || 'Select a project'}
+                  </span>
+                  <FontAwesomeIcon 
+                    icon={faChevronDown} 
+                    className={`w-3.5 h-3.5 text-gray-500 transition-transform ${showProjectDropdown ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                
+                {showProjectDropdown && (
+                  <div className="absolute z-50 mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-auto">
+                    <div 
+                      onClick={() => {
+                        setCurrentProject(null);
+                        setShowProjectDropdown(false);
+                      }}
+                      className="px-3 py-2.5 hover:bg-gray-100 cursor-pointer text-sm text-gray-500 border-b border-gray-200"
+                    >
+                      Select a project
+                    </div>
+                    {projects.map((project) => (
+                      <div
+                        key={project.id}
+                        onClick={() => {
+                          setCurrentProject(project);
+                          setShowProjectDropdown(false);
+                        }}
+                        className={`px-3 py-2.5 hover:bg-slate-50 cursor-pointer text-sm flex items-center justify-between transition-colors ${
+                          currentProject?.id === project.id ? 'bg-slate-100' : ''
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 text-gray-800 font-medium">
+                          <FontAwesomeIcon icon={faFolder} className="w-3.5 h-3.5 text-slate-600" />
+                          {project.name}
+                        </span>
+                        {currentProject?.id === project.id && (
+                          <FontAwesomeIcon icon={faCheck} className="w-4 h-4 text-slate-700" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="w-full mt-3 px-4 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-600 rounded-xl hover:from-blue-100 hover:to-indigo-100 transition-all duration-200 text-sm font-bold shadow-sm hover:shadow-md"
+                className="w-full mt-2 px-3 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium flex items-center justify-center gap-2"
               >
-                + Add Project
+                <FontAwesomeIcon icon={faPlus} className="w-3.5 h-3.5" />
+                Add Project
               </button>
             </>
           ) : (
             <div className="text-center">
-              <p className="text-sm text-gray-500 mb-3">No projects yet</p>
+              <p className="text-sm text-gray-500 mb-2">No projects yet</p>
               <button
                 onClick={() => setShowCreateModal(true)}
-                className="w-full px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 text-sm font-bold shadow-lg hover:shadow-xl"
+                className="w-full px-3 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-800 transition-colors text-sm font-medium flex items-center justify-center gap-2"
               >
-                + Create Project
+                <FontAwesomeIcon icon={faPlus} className="w-3.5 h-3.5" />
+                Create Project
               </button>
             </div>
           )}
         </div>
 
         {/* Navigation Links */}
-        <nav className="p-4 space-y-2 flex-1">
+        <nav className="p-3 space-y-1 flex-1">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium ${
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm font-medium ${
                   isActive
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg transform scale-105'
-                    : 'text-gray-700 hover:bg-gradient-to-r hover:from-gray-100 hover:to-gray-50 hover:shadow-md'
+                    ? 'bg-slate-700 text-white'
+                    : 'text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                <span className="text-xl">{item.icon}</span>
+                <FontAwesomeIcon icon={item.icon} className="w-4 h-4" />
                 <span>{item.label}</span>
               </Link>
             );
@@ -106,6 +146,18 @@ function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   const [error, setError] = useState('');
   const { organization, setCurrentProject } = useAuth();
 
+  // ESC key to close modal
+  useEffect(() => {
+    const handleEscKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleEscKey);
+    return () => document.removeEventListener('keydown', handleEscKey);
+  }, [onClose]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -128,22 +180,30 @@ function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in">
-      <div className="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-          <span>🎉</span>
-          <span>Create New Project</span>
-        </h2>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100]" onClick={onClose}>
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-4 border-b border-gray-200">
+          <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+            <FontAwesomeIcon icon={faFolder} className="text-gray-700 w-5 h-5" />
+            <span>Create New Project</span>
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <FontAwesomeIcon icon={faTimes} className="w-5 h-5" />
+          </button>
+        </div>
         
+        <div className="p-6">
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center gap-2 animate-fade-in">
-            <span>⚠️</span>
-            <span>{error}</span>
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            {error}
           </div>
-        )}n
-        <form onSubmit={handleSubmit} className="space-y-5">
+        )}
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
               Project Name *
             </label>
             <input
@@ -151,44 +211,45 @@ function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all duration-200"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm"
               placeholder="My Awesome Project"
               disabled={isLoading}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
               Description
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all duration-200"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm"
               placeholder="Project description (optional)"
               rows={3}
               disabled={isLoading}
             />
           </div>
 
-          <div className="flex gap-3 pt-2">
+          <div className="flex justify-end gap-3 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="flex-1 px-4 py-3 border-2 border-gray-300 rounded-xl hover:bg-gray-50 transition-all duration-200 disabled:opacity-50 font-semibold"
+              className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors text-sm font-medium disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isLoading}
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 disabled:opacity-50 font-semibold shadow-lg hover:shadow-xl"
+              className="px-4 py-2 bg-slate-700 text-white rounded-md hover:bg-slate-800 transition-colors text-sm font-medium disabled:opacity-50"
             >
-              {isLoading ? '⏳ Creating...' : '✨ Create'}
+              {isLoading ? 'Creating...' : 'Create'}
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );

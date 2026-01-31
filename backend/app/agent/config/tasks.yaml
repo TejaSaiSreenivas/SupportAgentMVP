@@ -14,11 +14,19 @@ query_classification_task:
        such as order status, account balance, inventory availability, transaction history,
        shipment tracking, current system status
        Examples: "Where is my order #12345?", "What is my current account balance?",
-       "Is product X in stock?"
+       "Is product X in stock?", "Show me invoices from supplier ABC"
     
     3. **HYBRID**: Questions requiring both knowledge base information AND real-time data
        Examples: "Why was my order delayed and what is the refund policy?",
        "I can't see my recent transactions, how do I access them?"
+    
+    CRITICAL: Extract ALL filters from the query:
+    - Supplier/vendor names
+    - Amount ranges (min/max)
+    - Date ranges (from/to)
+    - Status values (PENDING, APPROVED, PAID, etc.)
+    - Product IDs, order numbers, account IDs
+    - Any other filtering criteria
     
     Consider the conversation context and previous queries from memory to better 
     understand the customer's intent.
@@ -29,19 +37,33 @@ query_classification_task:
     - Query type: KNOWLEDGE_BASE, REAL_TIME_DATA, or HYBRID
     - Confidence score (0-100%)
     - Key entities extracted (order numbers, product IDs, account references, etc.)
+    - FILTERS extracted from query:
+      * supplier_name: extracted supplier/vendor name
+      * min_amount, max_amount: amount range if specified
+      * date_from, date_to: date range if specified
+      * status: status filter if specified
+      * other relevant filters
     - Recommended data sources and tools
     - Context summary from conversation history
     
     Format as JSON:
-    {
+    {{
       "query_type": "KNOWLEDGE_BASE|REAL_TIME_DATA|HYBRID",
       "confidence": 95,
-      "entities": {"order_id": "12345", "product": "Widget Pro"},
+      "entities": {{"order_id": "12345", "product": "Widget Pro"}},
+      "filters": {{
+        "supplier_name": "ABC Corp",
+        "status": "APPROVED",
+        "date_from": "2026-01-01",
+        "date_to": "2026-01-31",
+        "min_amount": 1000,
+        "max_amount": 5000
+      }},
       "data_sources": ["rag", "oracle_db"],
-      "tools_needed": ["rag_search_tool", "oracle_mcp_tool"],
+      "tools_needed": ["invoice_query_tool"],
       "context_summary": "Customer previously asked about shipping policies",
-      "reasoning": "Query contains order number and asks about current status"
-    }
+      "reasoning": "Query contains supplier name, status, and date filters for invoices"
+    }}
   agent: support_coordinator
   context_variables:
     - customer_query
@@ -89,11 +111,29 @@ database_query_task:
     Extracted entities: {entities}
     
     If query type is REAL_TIME_DATA or HYBRID:
-    1. Determine the appropriate Oracle database tables and schema
-    2. Construct safe, efficient SQL queries using extracted entities
-    3. Execute queries through the Oracle MCP tool
-    4. Validate and format the returned data
-    5. Handle errors gracefully (missing records, access issues, etc.)
+    
+    STEP 1: Choose the RIGHT tool for the query type:
+    - For INVOICES: Use InvoiceQueryTool (JSON filters) - MOST ACCURATE!
+    - For other queries: Use Oracle Database Query Tool with proper SQL syntax
+    
+    STEP 2: Apply filters CORRECTLY (critical for accuracy):
+    
+    For InvoiceQueryTool (invoices only):
+    - Input must be valid JSON with available filter keys
+    - Example: {{"supplier_name": "ABC Corp", "status": "APPROVED", "date_from": "2026-01-01", "min_amount": 1000}}
+    - All filters are optional, use only what's needed
+    - Supported statuses: DRAFT, PENDING, APPROVED, PAID, REJECTED, CANCELLED
+    
+    For Oracle Database Query Tool (other tables):
+    - Text filters: WHERE UPPER(SUPPLIER_NAME) LIKE UPPER('%ABC%')
+    - Date filters: WHERE INVOICE_DATE >= TO_DATE('2026-01-01', 'YYYY-MM-DD')
+    - Multiple filters: WHERE condition1 AND condition2 AND condition3
+    - Amount ranges: WHERE AMOUNT BETWEEN 1000 AND 5000
+    
+    STEP 3: Execute query ONCE with all filters combined:
+    - Do NOT run separate queries for each filter
+    - Do NOT run the same query multiple times
+    - Verify filter syntax before execution
     
     Common query patterns:
     - Order status: Query ORDERS table with order_id
@@ -101,6 +141,7 @@ database_query_task:
     - Inventory: Query INVENTORY table with product_id
     - Transaction history: Query TRANSACTIONS table with date range and customer_id
     - Shipment tracking: Query SHIPMENTS table with tracking_number
+    - Invoices: Use InvoiceQueryTool with JSON filters
     
     If query type is KNOWLEDGE_BASE only:
     - Skip this task or return placeholder
@@ -113,6 +154,7 @@ database_query_task:
     - Timestamp of data retrieval
     - Any warnings or exceptions encountered
     - Data completeness indicator
+    - Confirmation that filters were applied correctly
     
     Format as structured data with clear labels:
     ```
@@ -123,6 +165,9 @@ database_query_task:
     - Carrier: FedEx
     - Tracking: 1Z999AA10123456784
     - Last Update: 2026-01-31 10:30 AM IST
+    
+    Filters Applied: [status=APPROVED, date_range=2026-01-01 to 2026-01-31]
+    Total Results: 15 invoices found
     ```
   agent: data_analyst
   context:

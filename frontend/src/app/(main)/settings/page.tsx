@@ -3,6 +3,8 @@
 import { useAuth } from '@/hooks/useAuth';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faUser, faEnvelope, faIdCard, faCalendar, faLock } from '@fortawesome/free-solid-svg-icons';
 
 export const dynamic = 'force-dynamic';
 import { useState } from 'react';
@@ -101,31 +103,37 @@ export default function SettingsPage() {
         </aside> */}
 
         {/* Main Content */}
-        <main className="flex-1 p-8">
-          <div className="max-w-4xl">
-            <h2 className="text-3xl font-bold text-gray-900 mb-8">Account Settings</h2>
+        <main className="min-h-screen bg-gray-50 p-6">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl font-bold text-gray-800 mb-6">Account Settings</h2>
 
             {/* Profile Section */}
-            <div className="bg-white rounded-lg shadow p-6 mb-8">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">Profile Information</h3>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+              <div className="flex items-center gap-2 mb-4">
+                <FontAwesomeIcon icon={faUser} className="text-gray-600 w-5 h-5" />
+                <h3 className="text-lg font-semibold text-gray-800">Profile Information</h3>
+              </div>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-600 mb-1 flex items-center gap-2">
+                    <FontAwesomeIcon icon={faEnvelope} className="w-4 h-4" />
                     Email Address
                   </label>
-                  <p className="text-lg text-gray-900">{user?.email}</p>
+                  <p className="text-base font-semibold text-gray-900">{user?.email}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-600 mb-1 flex items-center gap-2">
+                    <FontAwesomeIcon icon={faIdCard} className="w-4 h-4" />
                     User ID
                   </label>
-                  <p className="text-lg text-gray-900">{user?.id}</p>
+                  <p className="text-base font-semibold text-gray-900">{user?.id}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-600 mb-1 flex items-center gap-2">
+                    <FontAwesomeIcon icon={faCalendar} className="w-4 h-4" />
                     Member Since
                   </label>
-                  <p className="text-lg text-gray-900">
+                  <p className="text-base font-semibold text-gray-900">
                     {user?.creation_date
                       ? new Date(user.creation_date).toLocaleDateString()
                       : 'N/A'}
@@ -135,8 +143,11 @@ export default function SettingsPage() {
             </div>
 
             {/* Change Password Section */}
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">Change Password</h3>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <FontAwesomeIcon icon={faLock} className="text-gray-600 w-5 h-5" />
+                <h3 className="text-lg font-semibold text-gray-800">Change Password</h3>
+              </div>
 
               {error && (
                 <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
@@ -160,7 +171,7 @@ export default function SettingsPage() {
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm"
                     placeholder="••••••••"
                   />
                 </div>
@@ -174,7 +185,7 @@ export default function SettingsPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm"
                     placeholder="••••••••"
                   />
                 </div>
@@ -188,14 +199,14 @@ export default function SettingsPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none text-sm"
                     placeholder="••••••••"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition"
+                  className="w-full bg-slate-700 text-white py-2.5 rounded-lg font-medium hover:bg-slate-800 transition text-sm"
                 >
                   Update Password
                 </button>
