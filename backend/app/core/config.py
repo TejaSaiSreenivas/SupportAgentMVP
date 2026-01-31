@@ -62,21 +62,34 @@ class Settings(BaseSettings):
         description="Vector embedding dimension size"
     )
 
-    # ============ Vertex AI =============
-
-
-    # ============ Google Generative AI (Gemini via API Key) ============
-    GOOGLE_API_KEY: str = Field(
+    # ============ Vertex AI ============="
+    GCP_PROJECT_ID: str = Field(
         ...,
-        description="Google Generative AI API Key for Gemini"
+        description="Google Cloud Project ID for Vertex AI"
     )
+    GCP_LOCATION: str = Field(
+        default="us-central1",
+        description="Google Cloud location/region for Vertex AI"
+    )
+    GOOGLE_APPLICATION_CREDENTIALS: str = Field(
+        ...,
+        description="Path to GCP service account JSON key file for Vertex AI authentication"
+    )
+
+    # ============ Google Generative AI (Gemini via Vertex AI) ============
+    # OLD: Using API Key (genai)
+    # GOOGLE_API_KEY: str = Field(
+    #     ...,
+    #     description="Google Generative AI API Key for Gemini"
+    # )
+    
     GEMINI_MODEL: str = Field(
-        default="gemini-2.5-flash",
-        description="Gemini model name"
+        default="gemini-2.0-flash-exp",
+        description="Gemini model name for Vertex AI"
     )
     EMBEDDING_MODEL: str = Field(
-        default="gemini-embedding-001",
-        description="Google Gemini embedding model"
+        default="text-embedding-004",
+        description="Google Vertex AI text embedding model"
     )
 
     # =========== Storage =============

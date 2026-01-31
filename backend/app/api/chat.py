@@ -95,8 +95,16 @@ async def chat(
                     # Get the response text
                     response_text = result["response"]
                     
-                    # Yield the full response
-                    yield response_text
+                    # Stream the response in chunks (sentence by sentence)
+                    import re
+                    sentences = re.split(r'(?<=[.!?])\s+', response_text)
+                    
+                    for sentence in sentences:
+                        if sentence.strip():
+                            yield sentence + " "
+                            # Small delay for streaming effect (optional)
+                            # import time
+                            # time.sleep(0.01)
                     
                     logger.info(f"Chat completed for user {current_user.id}, project {project_id}")
                 else:

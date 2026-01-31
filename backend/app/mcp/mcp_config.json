@@ -41,7 +41,7 @@
   },
   "redis": {
     "host": "localhost",
-    "port": 6379,
+    "port": 5540,
     "db": 0,
     "password": null
   },

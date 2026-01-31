@@ -10,6 +10,7 @@ import yaml
 import json
 from pathlib import Path
 from datetime import datetime
+import os
 
 from app.services.rag_service import RAGService
 from app.core.config import settings
@@ -210,10 +211,23 @@ def load_config(config_path: Path) -> Dict[str, Any]:
 # ============================================================================
 
 def create_gemini_llm() -> LLM:
-    """Create Gemini LLM instance for CrewAI agents"""
+    """Create Gemini LLM instance for CrewAI agents using Vertex AI"""
+    # OLD: Using genai API
+    # return LLM(
+    #     model=f"gemini/{settings.GEMINI_MODEL}",
+    #     api_key=settings.GOOGLE_API_KEY,
+    #     temperature=0.7
+    # )
+    
+    # NEW: Using Vertex AI with Application Default Credentials (ADC)
+    # Set required environment variables for Vertex AI authentication
+    os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = settings.GOOGLE_APPLICATION_CREDENTIALS
+    os.environ['GOOGLE_CLOUD_PROJECT'] = settings.GCP_PROJECT_ID
+    os.environ['VERTEXAI_PROJECT'] = settings.GCP_PROJECT_ID
+    os.environ['VERTEXAI_LOCATION'] = settings.GCP_LOCATION
+    
     return LLM(
-        model=f"gemini/{settings.GEMINI_MODEL}",
-        api_key=settings.GOOGLE_API_KEY,
+        model=f"vertex_ai/{settings.GEMINI_MODEL}",
         temperature=0.7
     )
 

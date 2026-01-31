@@ -7,9 +7,14 @@ import logging
 from typing import List, Optional, Dict, Any
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
-# from google.cloud import aiplatform  # COMMENTED OUT - Using Gemini API instead
-from google import genai
-from google.genai import types
+# OLD: Using google genai API
+# from google import genai
+# from google.genai import types
+# NEW: Using Vertex AI
+from google.cloud import aiplatform
+from vertexai.language_models import TextEmbeddingModel
+from vertexai.generative_models import GenerativeModel
+import vertexai
 from app.core.config import settings
 from app.services.parser import extract_text, chunk_text
 
@@ -41,11 +46,22 @@ class RAGService:
             # Initialize Qdrant client
             cls._qdrant_client = QdrantClient(url=settings.QDRANT_URL)
             
-            # Initialize Google Generative AI (Gemini)
-            cls._client = genai.Client(api_key=settings.GOOGLE_API_KEY)
+            # OLD: Initialize Google Generative AI (Gemini)
+            # cls._client = genai.Client(api_key=settings.GOOGLE_API_KEY)
+            
+            # NEW: Initialize Vertex AI with service account credentials
+            import os
+            os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = settings.GOOGLE_APPLICATION_CREDENTIALS
+            
+            vertexai.init(
+                project=settings.GCP_PROJECT_ID,
+                location=settings.GCP_LOCATION
+            )
+            cls._embedding_model = TextEmbeddingModel.from_pretrained(settings.EMBEDDING_MODEL)
+            cls._generative_model = GenerativeModel(settings.GEMINI_MODEL)
 
             cls._initialized = True
-            logger.info("RAGService initialized (Qdrant + Google Gemini API)")
+            logger.info("RAGService initialized (Qdrant + Vertex AI)")
 
             # Ensure Qdrant collection exists
             cls._ensure_collection_exists()
@@ -91,16 +107,23 @@ class RAGService:
             List of embedding vectors
         """
         try:
+            # OLD: Using genai API
+            # embeddings = []
+            # for text in texts:
+            #     result = cls._client.models.embed_content(
+            #         model=settings.EMBEDDING_MODEL,
+            #         contents=[text],
+            #         config = types.EmbedContentConfig(output_dimensionality=768)
+            #     )
+            #     embeddings.append(result.embeddings[0].values)
+            
+            # NEW: Using Vertex AI
             embeddings = []
             for text in texts:
-                result = cls._client.models.embed_content(
-                    model=settings.EMBEDDING_MODEL,
-                    contents=[text],
-                    config = types.EmbedContentConfig(output_dimensionality=768)
-                )
-                embeddings.append(result.embeddings[0].values)
+                result = cls._embedding_model.get_embeddings([text])
+                embeddings.append(result[0].values)
 
-            logger.info(f"Generated {len(embeddings)} embeddings using {settings.EMBEDDING_MODEL}")
+            logger.info(f"Generated {len(embeddings)} embeddings using {settings.EMBEDDING_MODEL} (Vertex AI)")
             return embeddings
         
         except Exception as e:
@@ -259,14 +282,25 @@ class RAGService:
             Question: {query}
             Answer:"""
             
-            # Call Gemini model via API
-            response = cls._client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=prompt
+            # OLD: Call Gemini model via genai API
+            # response = cls._client.models.generate_content(
+            #     model=settings.GEMINI_MODEL,
+            #     contents=prompt
+            # )
+            # answer = response.text
+            
+            # NEW: Call Gemini model via Vertex AI with streaming
+            responses = cls._generative_model.generate_content(
+                prompt,
+                stream=True  # Enable streaming
             )
             
-            answer = response.text
-            logger.info("Answer generated from Gemini API")
+            # Collect streamed chunks
+            answer = ""
+            for response in responses:
+                answer += response.text
+            
+            logger.info("Answer generated from Vertex AI (streamed)")
             return answer
         
         except Exception as e:
