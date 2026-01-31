@@ -50,18 +50,55 @@ DEFAULT_CONFIG = {
         "last_year": "TRUNC({col}, 'YYYY') = TRUNC(ADD_MONTHS(SYSDATE, -12), 'YYYY')"
     },
     "default_filters": {
-        "INVOICES": "STATUS != 'CANCELLED'",
-        "ORDERS": "DELETED_FLAG = 'N'",
-        "PAYMENTS": "STATUS != 'VOID'"
+        "INVOICES": "STATUS == 'INVOICE CREATED' OR STATUS == 'MISSING INFORMATION' OR STATUS == 'PENDING APPROVAL' OR STATUS == 'INVOICE CREATION FAILED'",
     },
     "column_descriptions": {
-        "STATUS": "Workflow state of the record",
-        "CREATED_DATE": "Record creation datetime",
-        "UPDATED_DATE": "Last modification datetime",
+        "STATUS": "Workflow state of the record (use UPPER() for case-insensitive)",
+        "CREATED_DATE": "Record creation datetime (use TO_DATE() for filtering)",
+        "UPDATED_DATE": "Last modification datetime (use TO_DATE() for filtering)",
         "ORG_ID": "Organization identifier for multi-tenant filtering",
         "CUSTOMER_ID": "Customer/account identifier",
-        "AMOUNT": "Monetary value",
-        "DELETED_FLAG": "Soft delete indicator (Y/N)"
+        "AMOUNT": "Monetary value (use >= and <= for ranges)",
+        "DELETED_FLAG": "Soft delete indicator (Y/N)",
+        "SUPPLIER_NAME": "Supplier/vendor name (use UPPER() with LIKE for partial match)",
+        "INVOICE_DATE": "Invoice date (use TO_DATE() for filtering)",
+        "INVOICE_AMOUNT": "Invoice monetary value (use BETWEEN or >= and <= for ranges)",
+        "DUE_DATE": "Payment due date (use TO_DATE() for filtering)"
+    },
+    "filter_best_practices": {
+        "text_filters": {
+            "description": "For text/string columns, use UPPER() for case-insensitive matching",
+            "examples": [
+                "Exact match: WHERE UPPER(STATUS) = UPPER('Approved')",
+                "Partial match: WHERE UPPER(SUPPLIER_NAME) LIKE UPPER('%ABC%')",
+                "Multiple values: WHERE UPPER(STATUS) IN (UPPER('Approved'), UPPER('Paid'))"
+            ]
+        },
+        "date_filters": {
+            "description": "For date columns, always use TO_DATE() function with proper format",
+            "examples": [
+                "Single date: WHERE INVOICE_DATE = TO_DATE('2026-01-15', 'YYYY-MM-DD')",
+                "Date range: WHERE INVOICE_DATE BETWEEN TO_DATE('2026-01-01', 'YYYY-MM-DD') AND TO_DATE('2026-01-31', 'YYYY-MM-DD')",
+                "After date: WHERE INVOICE_DATE >= TO_DATE('2026-01-01', 'YYYY-MM-DD')",
+                "Before date: WHERE INVOICE_DATE < TO_DATE('2026-02-01', 'YYYY-MM-DD')"
+            ]
+        },
+        "numeric_filters": {
+            "description": "For numeric columns, use comparison operators or BETWEEN",
+            "examples": [
+                "Range: WHERE INVOICE_AMOUNT BETWEEN 1000 AND 5000",
+                "Minimum: WHERE INVOICE_AMOUNT >= 1000",
+                "Maximum: WHERE INVOICE_AMOUNT <= 5000",
+                "Exact: WHERE INVOICE_AMOUNT = 1500"
+            ]
+        },
+        "combining_filters": {
+            "description": "Combine multiple filters using AND (not separate queries)",
+            "examples": [
+                "Multiple filters: WHERE UPPER(STATUS) = UPPER('Approved') AND INVOICE_DATE >= TO_DATE('2026-01-01', 'YYYY-MM-DD') AND INVOICE_AMOUNT >= 1000",
+                "Complex logic: WHERE (UPPER(STATUS) IN (UPPER('Approved'), UPPER('Paid'))) AND INVOICE_DATE >= TO_DATE('2026-01-01', 'YYYY-MM-DD')"
+            ]
+        }
     },
     "cache_settings": {
         "semantic_schema_ttl_seconds": 3600,
@@ -71,7 +108,7 @@ DEFAULT_CONFIG = {
     },
     "redis": {
         "host": "localhost",
-        "port": 6379,
+        "port": 5540,
         "db": 0,
         "password": None
     }
@@ -190,8 +227,16 @@ def build_semantic_schema(tables: List[str]) -> Dict:
             schema_data[table_name] = {
                 "columns": columns,
                 "common_filters": CONFIG["default_filters"].get(table_name, ""),
+                "filter_best_practices": CONFIG.get("filter_best_practices", {}),
                 "metadata": {
-                    "column_count": len(columns)
+                    "column_count": len(columns),
+                    "table_name": table_name,
+                    "tips": [
+                        "Always use UPPER() for case-insensitive text matching",
+                        "Always use TO_DATE() for date comparisons",
+                        "Combine multiple filters with AND in a single WHERE clause",
+                        "Test with ROWNUM <= 5 first for complex queries"
+                    ]
                 }
             }
             

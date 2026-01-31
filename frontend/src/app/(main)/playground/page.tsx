@@ -5,6 +5,8 @@ import { apiClient } from '@/lib/api';
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPaperPlane, faRobot } from '@fortawesome/free-solid-svg-icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +23,8 @@ export default function Playground() {
   const [error, setError] = useState('');
   const [loadingStartTime, setLoadingStartTime] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [chatStartTime] = useState<number>(Date.now());
+  const [chatElapsedTime, setChatElapsedTime] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -43,6 +47,14 @@ export default function Playground() {
       if (interval) clearInterval(interval);
     };
   }, [isLoading, loadingStartTime]);
+
+  // Timer effect for chat session elapsed time
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setChatElapsedTime(Math.floor((Date.now() - chatStartTime) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [chatStartTime]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,41 +115,51 @@ export default function Playground() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 p-8">
-      <div className="max-w-6xl mx-auto h-[calc(100vh-160px)] flex flex-col bg-white/80 backdrop-blur-sm rounded-2xl shadow-2xl">
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto h-[calc(100vh-100px)] flex flex-col bg-white rounded-lg shadow-md border border-gray-200">
         {/* Chat Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-5 rounded-t-2xl">
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-            <span>💬</span>
-            <span>Chat Playground</span>
-          </h2>
-          <p className="text-sm text-blue-100 mt-1">Project: {currentProject.name}</p>
+        <div className="bg-slate-700 px-6 py-3 rounded-t-lg border-b border-gray-300">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+                <FontAwesomeIcon icon={faRobot} className="text-slate-300 w-4 h-4" />
+                <span>Chat Playground</span>
+              </h2>
+              <p className="text-xs text-slate-300 mt-0.5">Project: {currentProject.name}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-slate-300">Session Time</p>
+              <p className="text-sm font-semibold text-white">
+                {Math.floor(chatElapsedTime / 60)}:{(chatElapsedTime % 60).toString().padStart(2, '0')}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Chat Messages */}
-        <div className="flex-1 overflow-y-auto p-8 bg-gradient-to-b from-gray-50/50 to-transparent">
+        <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
           {messages.length === 0 ? (
             <div className="flex items-center justify-center h-full">
               <div className="text-center max-w-md">
-                <div className="text-7xl mb-6 animate-bounce">💬</div>
-                <h3 className="text-2xl font-bold text-gray-800 mb-3">Start a conversation!</h3>
-                <p className="text-gray-600 mb-6">Ask me anything about the documents in this project.</p>
-                <div className="bg-gradient-to-r from-blue-100 to-purple-100 rounded-xl p-4">
-                  <p className="text-sm text-gray-700">💡 Try asking about specific topics, concepts, or request summaries</p>
+                <FontAwesomeIcon icon={faRobot} className="text-gray-400 w-16 h-16 mb-4" />
+                <h3 className="text-xl font-semibold text-gray-700 mb-2">Start a conversation</h3>
+                <p className="text-sm text-gray-600 mb-4">Ask me anything about the documents in this project.</p>
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <p className="text-xs text-gray-600">💡 Try asking about specific topics, concepts, or request summaries</p>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {messages.map((msg, idx) => (
                 <div
                   key={idx}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}
+                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-3xl px-6 py-4 rounded-2xl shadow-md hover:shadow-lg transition-all duration-300 ${
+                    className={`max-w-2xl px-4 py-3 rounded-lg shadow-sm ${
                       msg.role === 'user'
-                        ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white'
+                        ? 'bg-slate-700 text-white'
                         : 'bg-white text-gray-900 border border-gray-200'
                     }`}
                   >
@@ -154,22 +176,22 @@ export default function Playground() {
                 </div>
               ))}
               {isLoading && (
-                <div className="flex flex-col justify-start gap-3 animate-fade-in">
-                  <div className="bg-white border border-gray-200 text-gray-900 px-6 py-4 rounded-2xl shadow-md">
-                    <div className="flex items-center gap-3">
-                      <div className="flex gap-1.5">
-                        <div className="w-3 h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full animate-bounce"></div>
-                        <div className="w-3 h-3 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                        <div className="w-3 h-3 bg-gradient-to-r from-pink-500 to-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                <div className="flex flex-col justify-start gap-2">
+                  <div className="bg-white border border-gray-200 text-gray-900 px-4 py-3 rounded-lg shadow-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="flex gap-1">
+                        <div className="w-2 h-2 bg-slate-600 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-slate-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                        <div className="w-2 h-2 bg-slate-600 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
                       </div>
-                      <span className="text-sm text-gray-600 font-medium">AI is thinking...</span>
+                      <span className="text-sm text-gray-600">AI is thinking...</span>
                     </div>
                   </div>
                   {elapsedTime > 0 && (
                     <div className="text-xs text-gray-500 ml-3 flex items-center gap-2">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                      <div className="w-1.5 h-1.5 bg-slate-600 rounded-full animate-pulse"></div>
                       <span>Processing... <span className="font-semibold">{elapsedTime}s</span></span>
-                      {elapsedTime > 30 && <span className="text-blue-600">(This may take up to 2 minutes)</span>}
+                      {elapsedTime > 30 && <span className="text-slate-600">(This may take up to 2 minutes)</span>}
                     </div>
                   )}
                 </div>
@@ -181,7 +203,7 @@ export default function Playground() {
 
         {/* Error Message */}
         {error && (
-          <div className="mx-8 mb-4 px-6 py-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm animate-fade-in">
+          <div className="mx-6 mb-3 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
             <div className="flex items-center gap-2">
               <span className="text-lg">⚠️</span>
               <span>{error}</span>
@@ -190,23 +212,23 @@ export default function Playground() {
         )}
 
         {/* Input Area */}
-        <div className="border-t border-gray-200 bg-white p-6 rounded-b-2xl">
-          <form onSubmit={handleSendMessage} className="flex gap-3">
+        <div className="border-t border-gray-200 bg-white p-4 rounded-b-lg">
+          <form onSubmit={handleSendMessage} className="flex gap-2">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask a question..."
               disabled={isLoading}
-              className="flex-1 px-6 py-4 border-2 border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:opacity-50 transition-all duration-200 text-gray-900 placeholder-gray-400"
+              className="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500 focus:border-slate-500 outline-none disabled:opacity-50 text-sm text-gray-900 placeholder-gray-400"
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-2xl font-semibold hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl flex items-center gap-2"
+              className="bg-slate-700 text-white px-4 py-2.5 rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+              title="Send message"
             >
-              <span>Send</span>
-              <span className="text-lg">→</span>
+              <FontAwesomeIcon icon={faPaperPlane} className="w-4 h-4" />
             </button>
           </form>
         </div>
