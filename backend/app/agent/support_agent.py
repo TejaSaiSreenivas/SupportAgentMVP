@@ -1,6 +1,6 @@
 """
 Customer Support System with Intelligent RAG and Real-Time Data Routing
-Uses CrewAI for orchestration, Gemini for LLM, RAG for knowledge, and Oracle MCP for real-time data.
+Uses CrewAI for orchestration, Gemini for LLM, RAG for knowledge, and Oracle Database for real-time data.
 """
 
 from crewai import Agent, Task, Crew, Process, LLM
@@ -15,229 +15,17 @@ import logging
 
 from app.services.rag_service import RAGService
 from app.core.config import settings
-from app.core.database import OracleDatabase
 
 # Configure logging
 logger = logging.getLogger(__name__)
+
+# Import WinfoBots tools (standalone functions, not MCP server)
+from app.mcp.WinfoBots.tools import get_invoice_count, get_invoices, get_error_messages, approve_invoice
 
 
 # ============================================================================
 # TOOL DEFINITIONS
 # ============================================================================
-
-# New function-based tools with typed parameters
-class GetInvoiceCountTool(BaseTool):
-    """
-    Get count of invoices matching specific criteria.
-    Uses function parameters instead of JSON for type safety.
-    """
-    name: str = "Get Invoice Count"
-    description: str = (
-        "Get the count of invoices matching filters. "
-        "Input format: 'status=APPROVED' or 'status=APPROVED,date_from=2026-01-01' or 'min_amount=1000,max_amount=5000'. "
-        "Supported filters: status, supplier_name, date_from, date_to, min_amount, max_amount. "
-        "Separate multiple filters with commas. Example: 'status=APPROVED,date_from=2026-01-01'"
-    )
-    
-    def _parse_filters(self, filter_string: str) -> dict:
-        """Parse filter string into dictionary"""
-        filters = {}
-        if not filter_string.strip():
-            return filters
-        
-        for part in filter_string.split(','):
-            part = part.strip()
-            if '=' in part:
-                key, value = part.split('=', 1)
-                filters[key.strip().lower()] = value.strip()
-        
-        return filters
-    
-    def _run(self, filters: str) -> str:
-        """Get invoice count with filters"""
-        logger.info(f"[GetInvoiceCountTool] Called with filters: {filters}")
-        try:
-            parsed_filters = self._parse_filters(filters)
-            
-            # Build WHERE clauses
-            where_clauses = []
-            params = {}
-            
-            if 'status' in parsed_filters:
-                where_clauses.append("UPPER(STATUS) = UPPER(:status)")
-                params["status"] = parsed_filters['status']
-            
-            if 'supplier_name' in parsed_filters:
-                where_clauses.append("UPPER(SUPPLIER_NAME) LIKE UPPER(:supplier_name)")
-                params["supplier_name"] = f"%{parsed_filters['supplier_name']}%"
-            
-            if 'min_amount' in parsed_filters:
-                where_clauses.append("INVOICE_AMOUNT >= :min_amount")
-                params["min_amount"] = float(parsed_filters['min_amount'])
-            
-            if 'max_amount' in parsed_filters:
-                where_clauses.append("INVOICE_AMOUNT <= :max_amount")
-                params["max_amount"] = float(parsed_filters['max_amount'])
-            
-            if 'date_from' in parsed_filters:
-                where_clauses.append("INVOICE_DATE >= TO_DATE(:date_from, 'YYYY-MM-DD')")
-                params["date_from"] = parsed_filters['date_from']
-            
-            if 'date_to' in parsed_filters:
-                where_clauses.append("INVOICE_DATE <= TO_DATE(:date_to, 'YYYY-MM-DD')")
-                params["date_to"] = parsed_filters['date_to']
-            
-            # Build query
-            query = "SELECT COUNT(*) FROM INVOICES"
-            if where_clauses:
-                query += " WHERE " + " AND ".join(where_clauses)
-            
-            # Execute
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
-            cursor.execute(query, params)
-            count = cursor.fetchone()[0]
-            cursor.close()
-            OracleDatabase.release_connection(connection)
-            
-            return json.dumps({
-                "success": True,
-                "count": count,
-                "filters_applied": parsed_filters,
-                "sql_executed": query
-            }, indent=2)
-            
-        except Exception as e:
-            error_response = {
-                "error": "GetInvoiceCountTool execution failed",
-                "exception": str(e),
-                "exception_type": type(e).__name__,
-                "filters_received": filters,
-                "developer_note": "Check filter format. Use 'key=value,key2=value2' format."
-            }
-            logger.error(f"[GetInvoiceCountTool] Error: {json.dumps(error_response)}")
-            return json.dumps(error_response)
-
-
-class GetInvoicesByStatusTool(BaseTool):
-    """Get invoices filtered by status - simple, single-purpose function"""
-    name: str = "Get Invoices By Status"
-    description: str = (
-        "Get invoices filtered by status. "
-        "Input: Just the status value (e.g., 'APPROVED', 'PENDING', 'PAID'). "
-        "Returns up to 50 matching invoices."
-    )
-    
-    def _run(self, status: str) -> str:
-        """Get invoices by status"""
-        logger.info(f"[GetInvoicesByStatusTool] Called with status: {status}")
-        try:
-            query = """
-                SELECT 
-                    INVOICE_ID,
-                    INVOICE_NUMBER,
-                    SUPPLIER_NAME,
-                    INVOICE_AMOUNT,
-                    CURRENCY,
-                    STATUS,
-                    TO_CHAR(INVOICE_DATE, 'YYYY-MM-DD') as INVOICE_DATE,
-                    TO_CHAR(DUE_DATE, 'YYYY-MM-DD') as DUE_DATE
-                FROM INVOICES
-                WHERE UPPER(STATUS) = UPPER(:status)
-                AND ROWNUM <= 50
-                ORDER BY INVOICE_DATE DESC
-            """
-            
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
-            cursor.execute(query, {"status": status})
-            
-            columns = [desc[0] for desc in cursor.description]
-            rows = cursor.fetchall()
-            cursor.close()
-            OracleDatabase.release_connection(connection)
-            
-            results = [dict(zip(columns, row)) for row in rows]
-            
-            return json.dumps({
-                "success": True,
-                "status_filter": status,
-                "count": len(results),
-                "invoices": results
-            }, indent=2, default=str)
-            
-        except Exception as e:
-            error_response = {
-                "error": "GetInvoicesByStatusTool execution failed",
-                "exception": str(e),
-                "exception_type": type(e).__name__,
-                "status_received": status,
-                "developer_note": "Pass only the status value as a plain string, not JSON."
-            }
-            logger.error(f"[GetInvoicesByStatusTool] Error: {json.dumps(error_response)}")
-            return json.dumps(error_response)
-
-
-class GetInvoicesBySupplierTool(BaseTool):
-    """Get invoices for a specific supplier - simple, single-purpose function"""
-    name: str = "Get Invoices By Supplier"
-    description: str = (
-        "Get invoices for a specific supplier. "
-        "Input: Supplier name (can be partial, e.g., 'ABC' will match 'ABC Corp'). "
-        "Returns up to 50 matching invoices."
-    )
-    
-    def _run(self, supplier_name: str) -> str:
-        """Get invoices by supplier"""
-        logger.info(f"[GetInvoicesBySupplierTool] Called with supplier: {supplier_name}")
-        try:
-            query = """
-                SELECT 
-                    INVOICE_ID,
-                    INVOICE_NUMBER,
-                    SUPPLIER_NAME,
-                    INVOICE_AMOUNT,
-                    CURRENCY,
-                    STATUS,
-                    TO_CHAR(INVOICE_DATE, 'YYYY-MM-DD') as INVOICE_DATE,
-                    TO_CHAR(DUE_DATE, 'YYYY-MM-DD') as DUE_DATE
-                FROM INVOICES
-                WHERE UPPER(SUPPLIER_NAME) LIKE UPPER(:supplier_name)
-                AND ROWNUM <= 50
-                ORDER BY INVOICE_DATE DESC
-            """
-            
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
-            cursor.execute(query, {"supplier_name": f"%{supplier_name}%"})
-            
-            columns = [desc[0] for desc in cursor.description]
-            rows = cursor.fetchall()
-            cursor.close()
-            OracleDatabase.release_connection(connection)
-            
-            results = [dict(zip(columns, row)) for row in rows]
-            
-            return json.dumps({
-                "success": True,
-                "supplier_filter": supplier_name,
-                "count": len(results),
-                "invoices": results
-            }, indent=2, default=str)
-            
-        except Exception as e:
-            error_response = {
-                "error": "GetInvoicesBySupplierTool execution failed",
-                "exception": str(e),
-                "exception_type": type(e).__name__,
-                "supplier_received": supplier_name,
-                "developer_note": "Pass only the supplier name as a plain string, not JSON."
-            }
-            logger.error(f"[GetInvoicesBySupplierTool] Error: {json.dumps(error_response)}")
-            return json.dumps(error_response)
-
-
-# Original generic tools (fallback when specific tools don't match)
 
 class RAGSearchTool(BaseTool):
     """
@@ -309,467 +97,261 @@ class RAGSearchTool(BaseTool):
             return json.dumps(error_response)
 
 
-class OracleMCPTool(BaseTool):
+class WinfoBotsInvoiceCountTool(BaseTool):
     """
-    Executes SQL queries on Oracle database.
-    Connects directly to the same database used by the application.
-    WARNING: Use specialized tools like InvoiceQueryTool when available - they're more accurate!
+    Get the count of invoices from Oracle Database based on filters.
+    Integrates with WinfoBots MCP Server.
     """
-    name: str = "Oracle Database Query Tool"
+    name: str = "Invoice Count Tool"
     description: str = (
-        "Executes READ-ONLY SQL SELECT queries on Oracle database. "
-        "Input should be a valid SQL SELECT query string. "
-        "Returns query results as formatted JSON. "
-        "IMPORTANT FILTER RULES: "
-        "1. For text filters: Use UPPER() for case-insensitive: WHERE UPPER(column) LIKE UPPER('%value%') "
-        "2. For date filters: Use TO_DATE(): WHERE date_col >= TO_DATE('2026-01-01', 'YYYY-MM-DD') "
-        "3. For multiple filters: Combine with AND: WHERE condition1 AND condition2 AND condition3 "
-        "4. Always use parameterized queries when possible for safety "
-        "5. Test with ROWNUM <= 5 first to verify query structure "
-        "SECURITY: Only SELECT queries are allowed. "
-        "TIP: Use InvoiceQueryTool for invoice queries - it handles filters automatically!"
+        "Get the count of invoices based on filters like status, supplier_name, date, or date_range. "
+        "Input should be a JSON string with optional filters: "
+        "{\"status\": \"Created\", \"supplier_name\": \"ABC Corp\", \"date_range\": \"last_7_days\"}. "
+        "Supported date_ranges: today, yesterday, this_week, last_week, this_month, last_month, "
+        "last_7_days, last_30_days, last_90_days, or custom range [start_date, end_date]."
     )
     
-    def _validate_query(self, sql_query: str) -> tuple[bool, str]:
-        """Validate SQL query for common issues"""
-        query_upper = sql_query.strip().upper()
-        
-        # Check if SELECT query
-        if not query_upper.startswith("SELECT"):
-            return False, "Only SELECT queries are allowed for security reasons"
-        
-        # Check for dangerous keywords
-        dangerous_keywords = ["DROP", "DELETE", "INSERT", "UPDATE", "TRUNCATE", "ALTER", "CREATE"]
-        if any(keyword in query_upper for keyword in dangerous_keywords):
-            return False, "Query contains forbidden keywords. Only SELECT allowed."
-        
-        # Check for common filter mistakes
-        warnings = []
-        
-        # Warn about missing UPPER() for text filters
-        if " LIKE " in query_upper and "UPPER(" not in query_upper:
-            warnings.append("⚠️ TIP: Use UPPER() for case-insensitive text matching: WHERE UPPER(column) LIKE UPPER('%value%')")
-        
-        # Warn about date literals without TO_DATE
-        if any(op in query_upper for op in [" > '", " < '", " >= '", " <= '"]) and "TO_DATE" not in query_upper:
-            if any(date_col in query_upper for date_col in ["DATE", "_DT", "_DATE"]):
-                warnings.append("⚠️ TIP: Use TO_DATE() for date comparisons: WHERE date_col >= TO_DATE('2026-01-01', 'YYYY-MM-DD')")
-        
-        return True, "; ".join(warnings) if warnings else ""
-    
-    def _run(self, sql_query: str) -> str:
-        """Execute SQL query on Oracle database"""
-        logger.info(f"[OracleMCPTool] Called with SQL: {sql_query[:200]}...")
+    def _run(self, filters_json: str) -> str:
+        """Get invoice count from Oracle DB"""
+        logger.info(f"[WinfoBotsInvoiceCountTool] Called with input: {filters_json}")
         try:
-            # Validate query
-            is_valid, message = self._validate_query(sql_query)
-            if not is_valid:
-                return json.dumps({"error": message})
+            # Parse JSON filters
+            filters = json.loads(filters_json) if filters_json and filters_json != '{}' else {}
             
-            # Execute query
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
+            # Extract parameters
+            status = filters.get('status')
+            supplier_name = filters.get('supplier_name')
+            date = filters.get('date')
+            date_range = filters.get('date_range')
             
-            # Limit results to prevent memory issues
-            limited_query = f"SELECT * FROM ({sql_query}) WHERE ROWNUM <= 100"
-            cursor.execute(limited_query)
+            # Call MCP server function
+            count = get_invoice_count(
+                status=status,
+                supplier_name=supplier_name,
+                date=date,
+                date_range=date_range
+            )
             
-            # Get column names
-            columns = [desc[0] for desc in cursor.description]
+            return f"Invoice count: {count}"
             
-            # Fetch results
-            rows = cursor.fetchall()
-            
-            cursor.close()
-            OracleDatabase.release_connection(connection)
-            
-            # Convert to list of dictionaries
-            results = [dict(zip(columns, row)) for row in rows]
-            
-            result = {
-                "success": True,
-                "columns": columns,
-                "rows": results,
-                "count": len(results),
-                "timestamp": datetime.now().isoformat()
+        except json.JSONDecodeError as e:
+            error_response = {
+                "error": "Invalid JSON format",
+                "exception": str(e),
+                "input_received": filters_json,
+                "developer_note": "Input must be valid JSON with optional filters"
             }
-            
-            # Add validation warnings if any
-            if message:
-                result["query_tips"] = message
-            
-            return json.dumps(result, indent=2, default=str)
-            
-        except Exception as e:
-            return json.dumps({
-                "error": str(e),
-                "query": sql_query,
-                "tip": "Check table names, column names, and SQL syntax. Use Database Schema Helper to verify."
-            })
-
-
-
-class DatabaseSchemaHelper(BaseTool):
-    """
-    Provides information about available database tables and their structure.
-    Helps construct appropriate SQL queries.
-    """
-    name: str = "Database Schema Helper"
-    description: str = (
-        "Get information about database tables and columns. "
-        "Input options: "
-        "1. 'list_tables' - List all available tables "
-        "2. 'describe:TABLE_NAME' - Get columns and structure of a specific table. "
-        "Returns schema information to help construct SQL queries."
-    )
-    
-    def _run(self, command: str) -> str:
-        """Execute schema helper commands"""
-        logger.info(f"[DatabaseSchemaHelper] Called with command: {command}")
-        try:
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
-            
-            # Handle list_tables command
-            if command.strip().lower() == "list_tables":
-                query = """
-                    SELECT table_name, owner
-                    FROM user_tables
-                    ORDER BY table_name
-                """
-                cursor.execute(query)
-                tables = cursor.fetchall()
-                
-                result = {
-                    "tables": [{"name": row[0], "owner": row[1]} for row in tables],
-                    "count": len(tables)
-                }
-                
-                cursor.close()
-                OracleDatabase.release_connection(connection)
-                return json.dumps(result, indent=2)
-            
-            # Handle describe:TABLE_NAME command
-            elif command.strip().lower().startswith("describe:"):
-                table_name = command.split(":", 1)[1].strip().upper()
-                
-                # Get column information
-                query = """
-                    SELECT column_name, data_type, data_length, nullable, data_default
-                    FROM user_tab_columns
-                    WHERE table_name = :table_name
-                    ORDER BY column_id
-                """
-                cursor.execute(query, {"table_name": table_name})
-                columns = cursor.fetchall()
-                
-                # Get primary key information
-                pk_query = """
-                    SELECT cols.column_name
-                    FROM user_constraints cons
-                    JOIN user_cons_columns cols ON cons.constraint_name = cols.constraint_name
-                    WHERE cons.constraint_type = 'P'
-                    AND cons.table_name = :table_name
-                """
-                cursor.execute(pk_query, {"table_name": table_name})
-                primary_keys = [row[0] for row in cursor.fetchall()]
-                
-                cursor.close()
-                OracleDatabase.release_connection(connection)
-                
-                # Format results
-                result = {
-                    "table_name": table_name,
-                    "columns": [
-                        {
-                            "name": col[0],
-                            "data_type": col[1],
-                            "length": col[2],
-                            "nullable": col[3],
-                            "default": str(col[4]) if col[4] else None,
-                            "is_primary_key": col[0] in primary_keys
-                        }
-                        for col in columns
-                    ],
-                    "primary_keys": primary_keys,
-                    "column_count": len(columns)
-                }
-                
-                return json.dumps(result, indent=2)
-            
-            else:
-                return json.dumps({
-                    "error": "Invalid command format",
-                    "received": command,
-                    "valid_commands": ["list_tables", "describe:TABLE_NAME"],
-                    "examples": ["list_tables", "describe:INVOICES"],
-                    "developer_note": "DatabaseSchemaHelper only accepts 'list_tables' or 'describe:TABLE_NAME'"
-                })
-                
+            logger.error(f"[WinfoBotsInvoiceCountTool] Error: {json.dumps(error_response)}")
+            return json.dumps(error_response)
         except Exception as e:
             error_response = {
-                "error": "DatabaseSchemaHelper execution failed",
+                "error": "WinfoBotsInvoiceCountTool execution failed",
                 "exception": str(e),
                 "exception_type": type(e).__name__,
-                "command_received": command,
-                "developer_note": "Check database connection and command syntax. Verify table exists and user has access."
+                "input_received": filters_json,
+                "developer_note": "Check Oracle DB connection and filter format"
             }
-            logger.error(f"[DatabaseSchemaHelper] Error: {json.dumps(error_response)}")
+            logger.error(f"[WinfoBotsInvoiceCountTool] Error: {json.dumps(error_response)}")
             return json.dumps(error_response)
 
 
-class InvoiceQueryTool(BaseTool):
+class WinfoBotsInvoiceDataTool(BaseTool):
     """
-    Specialized tool for querying invoices with common filters.
-    Optimized for accuracy and performance with pre-validated queries.
+    Get detailed invoice data from Oracle Database based on filters.
+    Integrates with WinfoBots MCP Server.
     """
-    name: str = "Invoice Query Tool"
+    name: str = "Invoice Data Tool"
     description: str = (
-        "Query invoices with common filters. Much more accurate than writing raw SQL. "
-        "Input format (JSON string): "
-        "{\"supplier_name\": \"ABC Corp\", \"min_amount\": 1000, \"max_amount\": 5000, "
-        "\"status\": \"APPROVED\", \"date_from\": \"2026-01-01\", \"date_to\": \"2026-01-31\", "
-        "\"limit\": 50}. All filters are optional. "
-        "Supported statuses: DRAFT, PENDING, APPROVED, PAID, REJECTED, CANCELLED. "
-        "Returns invoice details with proper filtering and formatting."
+        "Get detailed invoice information based on filters like status, supplier_name, date, or date_range. "
+        "Input should be a JSON string with optional filters: "
+        "{\"status\": \"Created\", \"supplier_name\": \"ABC Corp\", \"date_range\": \"this_week\"}. "
+        "Returns a list of invoices with HEADER_ID, INVOICE_NUMBER, SUPPLIER_NAME, INVOICE_DATE, "
+        "INVOICE_AMOUNT, and STATUS. Supported date_ranges: today, yesterday, this_week, last_week, "
+        "this_month, last_month, last_7_days, last_30_days, last_90_days, or custom range."
     )
     
-    def _run(self, filter_json: str) -> str:
-        """Query invoices with filters"""
-        logger.info(f"[InvoiceQueryTool] Called with filters: {filter_json[:200]}...")
+    def _run(self, filters_json: str) -> str:
+        """Get invoice data from Oracle DB"""
+        logger.info(f"[WinfoBotsInvoiceDataTool] Called with input: {filters_json}")
         try:
-            # Parse filters
-            filters = json.loads(filter_json)
+            # Parse JSON filters
+            filters = json.loads(filters_json) if filters_json and filters_json != '{}' else {}
             
-            # Validate that filters is a dictionary
-            if not isinstance(filters, dict):
-                error_response = {
-                    "error": "Invalid input type - expected JSON object, got string",
-                    "received": filter_json,
-                    "received_type": type(filters).__name__,
-                    "expected_format": {"supplier_name": "ABC Corp", "min_amount": 1000, "status": "APPROVED"},
-                    "developer_note": f"InvoiceQueryTool received '{filter_json}' which parsed to {type(filters).__name__}. The agent must pass a JSON object with key-value pairs, not a plain string. Check the task description and agent prompt."
-                }
-                logger.error(f"[InvoiceQueryTool] Type validation failed: {json.dumps(error_response)}")
-                return json.dumps(error_response)
+            # Extract parameters
+            status = filters.get('status')
+            supplier_name = filters.get('supplier_name')
+            date = filters.get('date')
+            date_range = filters.get('date_range')
             
-            # Build WHERE clauses
-            where_clauses = []
-            params = {}
+            # Call MCP server function
+            invoices = get_invoices(
+                status=status,
+                supplier_name=supplier_name,
+                date=date,
+                date_range=date_range
+            )
             
-            # Supplier name filter (case-insensitive, partial match)
-            if filters.get("supplier_name"):
-                where_clauses.append("UPPER(SUPPLIER_NAME) LIKE UPPER(:supplier_name)")
-                params["supplier_name"] = f"%{filters['supplier_name']}%"
+            if isinstance(invoices, str):
+                # Error response from MCP server
+                return invoices
             
-            # Amount filters
-            if filters.get("min_amount"):
-                where_clauses.append("INVOICE_AMOUNT >= :min_amount")
-                params["min_amount"] = float(filters["min_amount"])
-            
-            if filters.get("max_amount"):
-                where_clauses.append("INVOICE_AMOUNT <= :max_amount")
-                params["max_amount"] = float(filters["max_amount"])
-            
-            # Status filter (exact match, case-insensitive)
-            if filters.get("status"):
-                where_clauses.append("UPPER(STATUS) = UPPER(:status)")
-                params["status"] = filters["status"]
-            
-            # Date range filters
-            if filters.get("date_from"):
-                where_clauses.append("INVOICE_DATE >= TO_DATE(:date_from, 'YYYY-MM-DD')")
-                params["date_from"] = filters["date_from"]
-            
-            if filters.get("date_to"):
-                where_clauses.append("INVOICE_DATE <= TO_DATE(:date_to, 'YYYY-MM-DD')")
-                params["date_to"] = filters["date_to"]
-            
-            # Build query
-            base_query = """
-                SELECT 
-                    INVOICE_ID,
-                    INVOICE_NUMBER,
-                    SUPPLIER_NAME,
-                    INVOICE_AMOUNT,
-                    CURRENCY,
-                    STATUS,
-                    TO_CHAR(INVOICE_DATE, 'YYYY-MM-DD') as INVOICE_DATE,
-                    TO_CHAR(DUE_DATE, 'YYYY-MM-DD') as DUE_DATE,
-                    DESCRIPTION
-                FROM INVOICES
-            """
-            
-            # Add WHERE clause if filters exist
-            if where_clauses:
-                base_query += " WHERE " + " AND ".join(where_clauses)
-            
-            # Add ordering
-            base_query += " ORDER BY INVOICE_DATE DESC, INVOICE_ID DESC"
-            
-            # Execute query
-            connection = OracleDatabase.get_connection()
-            cursor = connection.cursor()
-            
-            # Apply row limit
-            limit = int(filters.get("limit", 50))
-            limited_query = f"SELECT * FROM ({base_query}) WHERE ROWNUM <= :max_rows"
-            params["max_rows"] = limit
-            
-            cursor.execute(limited_query, params)
-            
-            # Get results
-            columns = [desc[0] for desc in cursor.description]
-            rows = cursor.fetchall()
-            
-            cursor.close()
-            OracleDatabase.release_connection(connection)
+            if not invoices:
+                return "No invoices found matching the specified filters."
             
             # Format results
-            results = [dict(zip(columns, row)) for row in rows]
+            result = f"Found {len(invoices)} invoices:\n\n"
+            for i, invoice in enumerate(invoices[:10], 1):  # Limit to 10 results for readability
+                result += f"Invoice {i}:\n"
+                result += f"  - Invoice Number: {invoice.get('INVOICE_NUMBER', 'N/A')}\n"
+                result += f"  - Supplier: {invoice.get('SUPPLIER_NAME', 'N/A')}\n"
+                result += f"  - Date: {invoice.get('INVOICE_DATE', 'N/A')}\n"
+                result += f"  - Amount: {invoice.get('INVOICE_AMOUNT', 'N/A')}\n"
+                result += f"  - Status: {invoice.get('STATUS', 'N/A')}\n"
+                result += f"  - Header ID: {invoice.get('HEADER_ID', 'N/A')}\n\n"
             
-            result = {
-                "success": True,
-                "filters_applied": filters,
-                "count": len(results),
-                "invoices": results,
-                "timestamp": datetime.now().isoformat()
-            }
+            if len(invoices) > 10:
+                result += f"... and {len(invoices) - 10} more invoices.\n"
             
-            return json.dumps(result, indent=2, default=str)
+            return result
             
         except json.JSONDecodeError as e:
             error_response = {
-                "error": "Invalid JSON format for invoice filter",
+                "error": "Invalid JSON format",
                 "exception": str(e),
-                "received": filter_json,
-                "expected_format": {"supplier_name": "ABC Corp", "min_amount": 1000, "status": "APPROVED"},
-                "developer_note": "InvoiceQueryTool requires JSON object with filter parameters, NOT a plain string or single key"
+                "input_received": filters_json,
+                "developer_note": "Input must be valid JSON with optional filters"
             }
-            logger.error(f"[InvoiceQueryTool] JSON Decode Error: {json.dumps(error_response)}")
+            logger.error(f"[WinfoBotsInvoiceDataTool] Error: {json.dumps(error_response)}")
             return json.dumps(error_response)
         except Exception as e:
             error_response = {
-                "error": "InvoiceQueryTool execution failed",
+                "error": "WinfoBotsInvoiceDataTool execution failed",
                 "exception": str(e),
                 "exception_type": type(e).__name__,
-                "filters_received": filter_json,
-                "developer_note": "Check database connection, filter values, and column names. Ensure dates are in YYYY-MM-DD format."
+                "input_received": filters_json,
+                "developer_note": "Check Oracle DB connection and filter format"
             }
-            logger.error(f"[InvoiceQueryTool] Error: {json.dumps(error_response)}")
+            logger.error(f"[WinfoBotsInvoiceDataTool] Error: {json.dumps(error_response)}")
             return json.dumps(error_response)
 
 
-class SmartQueryBuilder(BaseTool):
+class WinfoBotsErrorMessagesTool(BaseTool):
     """
-    Helps construct accurate SQL queries with proper filter syntax.
-    Validates filter syntax before execution to prevent common errors.
+    Get error messages for a specific process from Oracle Database.
+    Integrates with WinfoBots MCP Server.
     """
-    name: str = "Smart Query Builder"
+    name: str = "Error Messages Tool"
     description: str = (
-        "Build accurate SQL queries with validated filter syntax. "
-        "Input format (JSON): {\"table\": \"INVOICES\", \"filters\": {\"supplier\": \"ABC\", \"status\": \"APPROVED\", \"date_from\": \"2026-01-01\"}, \"columns\": [\"*\"]}. "
-        "Returns a validated SQL query ready for execution. "
-        "Automatically applies proper UPPER(), TO_DATE(), and filter combination."
+        "Get error messages for a specific process and ID from the Oracle Database. "
+        "Input should be a JSON string with process_name and id: "
+        "{\"process_name\": \"Invoice Processing\", \"id\": 12345}. "
+        "Returns all error messages associated with the process."
     )
     
-    def _run(self, query_spec: str) -> str:
-        """Build SQL query from specification"""
-        logger.info(f"[SmartQueryBuilder] Called with spec: {query_spec[:200]}...")
+    def _run(self, params_json: str) -> str:
+        """Get error messages from Oracle DB"""
+        logger.info(f"[WinfoBotsErrorMessagesTool] Called with input: {params_json}")
         try:
-            spec = json.loads(query_spec)
-            table = spec.get("table", "").upper()
-            filters = spec.get("filters", {})
-            columns = spec.get("columns", ["*"])
+            # Parse JSON parameters
+            params = json.loads(params_json)
             
-            if not table:
-                return json.dumps({"error": "Table name is required"})
+            # Extract required parameters
+            process_name = params.get('process_name')
+            process_id = params.get('id')
             
-            # Build SELECT clause
-            select_clause = f"SELECT {', '.join(columns)}"
+            if not process_name or not process_id:
+                return json.dumps({
+                    "error": "Missing required parameters",
+                    "required": ["process_name", "id"],
+                    "received": params,
+                    "developer_note": "Both process_name and id are required"
+                })
             
-            # Build WHERE clauses
-            where_clauses = []
+            # Call MCP server function
+            errors = get_error_messages(process_name=process_name, id=int(process_id))
             
-            for filter_key, filter_value in filters.items():
-                filter_key_upper = filter_key.upper()
-                
-                # Text filters with partial match
-                if filter_key in ["supplier", "supplier_name", "customer", "customer_name", "name"]:
-                    col_name = "SUPPLIER_NAME" if "supplier" in filter_key.lower() else filter_key_upper
-                    where_clauses.append(f"UPPER({col_name}) LIKE UPPER('%{filter_value}%')")
-                
-                # Status filters (exact match)
-                elif filter_key in ["status", "state"]:
-                    where_clauses.append(f"UPPER(STATUS) = UPPER('{filter_value}')")
-                
-                # Date filters
-                elif "date" in filter_key.lower():
-                    if filter_key.endswith("_from") or filter_key.startswith("min_"):
-                        date_col = filter_key.replace("_from", "").replace("min_", "").upper() if "_" in filter_key else "INVOICE_DATE"
-                        where_clauses.append(f"{date_col} >= TO_DATE('{filter_value}', 'YYYY-MM-DD')")
-                    elif filter_key.endswith("_to") or filter_key.startswith("max_"):
-                        date_col = filter_key.replace("_to", "").replace("max_", "").upper() if "_" in filter_key else "INVOICE_DATE"
-                        where_clauses.append(f"{date_col} <= TO_DATE('{filter_value}', 'YYYY-MM-DD')")
-                    else:
-                        where_clauses.append(f"{filter_key_upper} = TO_DATE('{filter_value}', 'YYYY-MM-DD')")
-                
-                # Amount/numeric filters
-                elif "amount" in filter_key.lower() or "price" in filter_key.lower() or "total" in filter_key.lower():
-                    col_name = "INVOICE_AMOUNT" if "invoice" in table.lower() else filter_key_upper
-                    if filter_key.startswith("min_"):
-                        where_clauses.append(f"{col_name} >= {filter_value}")
-                    elif filter_key.startswith("max_"):
-                        where_clauses.append(f"{col_name} <= {filter_value}")
-                    else:
-                        where_clauses.append(f"{col_name} = {filter_value}")
-                
-                # ID filters (exact match)
-                elif "_id" in filter_key.lower() or filter_key.endswith("id"):
-                    where_clauses.append(f"{filter_key_upper} = {filter_value}")
-                
-                # Default: exact match with UPPER
-                else:
-                    where_clauses.append(f"UPPER({filter_key_upper}) = UPPER('{filter_value}')")
-            
-            # Build complete query
-            query = f"{select_clause} FROM {table}"
-            if where_clauses:
-                query += " WHERE " + " AND ".join(where_clauses)
-            
-            query += " ORDER BY 1 DESC"
-            
-            return json.dumps({
-                "success": True,
-                "sql": query,
-                "filters_applied": len(where_clauses),
-                "message": "Query built successfully with validated filter syntax",
-                "tip": "You can now execute this query using the Oracle Database Query Tool"
-            }, indent=2)
+            return f"Error messages for process '{process_name}' (ID: {process_id}):\n{errors}"
             
         except json.JSONDecodeError as e:
             error_response = {
-                "error": "Invalid JSON format for query specification",
+                "error": "Invalid JSON format",
                 "exception": str(e),
-                "received": query_spec,
-                "expected_format": {"table": "INVOICES", "filters": {"status": "APPROVED"}, "columns": ["*"]},
-                "developer_note": "SmartQueryBuilder requires JSON object with 'table', 'filters', and optionally 'columns'"
+                "input_received": params_json,
+                "developer_note": "Input must be valid JSON with process_name and id"
             }
-            logger.error(f"[SmartQueryBuilder] JSON Decode Error: {json.dumps(error_response)}")
+            logger.error(f"[WinfoBotsErrorMessagesTool] Error: {json.dumps(error_response)}")
             return json.dumps(error_response)
         except Exception as e:
             error_response = {
-                "error": "SmartQueryBuilder execution failed",
+                "error": "WinfoBotsErrorMessagesTool execution failed",
                 "exception": str(e),
                 "exception_type": type(e).__name__,
-                "spec_received": query_spec,
-                "developer_note": "Check table name and filter syntax. Ensure all values are properly formatted."
+                "input_received": params_json,
+                "developer_note": "Check Oracle DB connection and parameters"
             }
-            logger.error(f"[SmartQueryBuilder] Error: {json.dumps(error_response)}")
+            logger.error(f"[WinfoBotsErrorMessagesTool] Error: {json.dumps(error_response)}")
             return json.dumps(error_response)
 
 
-# ============================================================================
+class WinfoBotsApproveInvoiceTool(BaseTool):
+    """
+    Approve an invoice by updating its status in Oracle Database.
+    Integrates with WinfoBots MCP Server.
+    """
+    name: str = "Approve Invoice Tool"
+    description: str = (
+        "Approve an invoice by setting its status to 'PENDING CREATION' in the Oracle Database. "
+        "Input should be a JSON string with either id or invoice_number: "
+        "{\"id\": 12345} or {\"invoice_number\": \"INV-001\"}. "
+        "Returns success or error message."
+    )
+    
+    def _run(self, params_json: str) -> str:
+        """Approve invoice in Oracle DB"""
+        logger.info(f"[WinfoBotsApproveInvoiceTool] Called with input: {params_json}")
+        try:
+            # Parse JSON parameters
+            params = json.loads(params_json)
+            
+            # Extract parameters
+            invoice_id = params.get('id')
+            invoice_number = params.get('invoice_number')
+            
+            if not invoice_id and not invoice_number:
+                return json.dumps({
+                    "error": "Missing required parameters",
+                    "required": "Either 'id' or 'invoice_number' must be provided",
+                    "received": params,
+                    "developer_note": "At least one identifier is required"
+                })
+            
+            # Call MCP server function
+            result = approve_invoice(id=invoice_id, invoice_number=invoice_number)
+            
+            return result
+            
+        except json.JSONDecodeError as e:
+            error_response = {
+                "error": "Invalid JSON format",
+                "exception": str(e),
+                "input_received": params_json,
+                "developer_note": "Input must be valid JSON with id or invoice_number"
+            }
+            logger.error(f"[WinfoBotsApproveInvoiceTool] Error: {json.dumps(error_response)}")
+            return json.dumps(error_response)
+        except Exception as e:
+            error_response = {
+                "error": "WinfoBotsApproveInvoiceTool execution failed",
+                "exception": str(e),
+                "exception_type": type(e).__name__,
+                "input_received": params_json,
+                "developer_note": "Check Oracle DB connection and parameters"
+            }
+            logger.error(f"[WinfoBotsApproveInvoiceTool] Error: {json.dumps(error_response)}")
+            return json.dumps(error_response)
+
+
+
 # CONFIGURATION LOADER
 # ============================================================================
 
@@ -779,19 +361,12 @@ def load_config(config_path: Path) -> Dict[str, Any]:
         return yaml.safe_load(f)
 
 
-
 # ============================================================================
 # AGENT FACTORY
 # ============================================================================
 
 def create_gemini_llm() -> LLM:
     """Create Gemini LLM instance for CrewAI agents using Vertex AI"""
-    # OLD: Using genai API
-    # return LLM(
-    #     model=f"gemini/{settings.GEMINI_MODEL}",
-    #     api_key=settings.GOOGLE_API_KEY,
-    #     temperature=0.7
-    # )
     
     # NEW: Using Vertex AI with Application Default Credentials (ADC)
     # Set required environment variables for Vertex AI authentication
@@ -833,26 +408,16 @@ def create_agents(agents_config: Dict[str, Any], tools: Dict[str, Any]) -> Dict[
         memory=True
     )
     
-    # Data Analyst - Queries Oracle database for real-time data
-    # PRIORITY: Use specific function-based tools first, generic tools as fallback
+    # Data Analyst - Uses WinfoBots MCP tools for real-time Oracle DB data
     agents['data_analyst'] = Agent(
         role=agents_config['data_analyst']['role'],
-        goal=agents_config['data_analyst']['goal'] + 
-             "\n\nIMPORTANT TOOL PRIORITY:\n" +
-             "1. FIRST, try specific tools: get_invoice_count, get_invoices_by_status, get_invoices_by_supplier\n" +
-             "2. These specific tools accept simple strings, NOT JSON objects\n" +
-             "3. Only use generic tools (invoice_query_tool, oracle_db_tool) if specific tools don't match the need",
+        goal=agents_config['data_analyst']['goal'],
         backstory=agents_config['data_analyst']['backstory'],
         tools=[
-            # Specific tools FIRST
-            tools['get_invoice_count'],
-            tools['get_invoices_by_status'],
-            tools['get_invoices_by_supplier'],
-            # Generic tools LAST
-            tools['schema_helper_tool'],
-            tools['invoice_query_tool'],
-            tools['smart_query_builder'],
-            tools['oracle_db_tool']
+            tools['winfobots_invoice_count_tool'],
+            tools['winfobots_invoice_data_tool'],
+            tools['winfobots_error_messages_tool'],
+            tools['winfobots_approve_invoice_tool']
         ],
         llm=gemini_llm,
         verbose=agents_config['data_analyst'].get('verbose', True),
@@ -911,14 +476,14 @@ def create_tasks(
         context=[tasks[0]]
     ))
     
-    # Task 3: Database Query (Real-time data from Oracle)
+    # Task 3: Database Query (Real-time data from Oracle using WinfoBots MCP)
     tasks.append(Task(
-        description=tasks_config['database_query_task']['description'].format(
+        description=tasks_config['mcp_query_task']['description'].format(
             customer_query=customer_query,
             classification_result="{classification_result}",
             entities="{entities}"
         ),
-        expected_output=tasks_config['database_query_task']['expected_output'],
+        expected_output=tasks_config['mcp_query_task']['expected_output'],
         agent=agents['data_analyst'],
         context=[tasks[0]]
     ))
@@ -970,21 +535,13 @@ class CustomerSupportCrew:
         # Note: RAGService is initialized in main.py startup
         # No need to initialize here
         
-        # Initialize tools - SPECIFIC tools first, then generic fallbacks
+        # Initialize tools - RAG and WinfoBots MCP tools
         self.tools = {
-            # Specific, type-safe function-based tools (PRIORITIZE THESE)
-            'get_invoice_count': GetInvoiceCountTool(),
-            'get_invoices_by_status': GetInvoicesByStatusTool(),
-            'get_invoices_by_supplier': GetInvoicesBySupplierTool(),
-            
-            # General purpose tools (use when specific tools don't match)
             'rag_search_tool': RAGSearchTool(),
-            'schema_helper_tool': DatabaseSchemaHelper(),
-            
-            # Generic database tools (LAST RESORT)
-            'oracle_db_tool': OracleMCPTool(),
-            'invoice_query_tool': InvoiceQueryTool(),
-            'smart_query_builder': SmartQueryBuilder()
+            'winfobots_invoice_count_tool': WinfoBotsInvoiceCountTool(),
+            'winfobots_invoice_data_tool': WinfoBotsInvoiceDataTool(),
+            'winfobots_error_messages_tool': WinfoBotsErrorMessagesTool(),
+            'winfobots_approve_invoice_tool': WinfoBotsApproveInvoiceTool()
         }
         
         # Create agents with Gemini LLM

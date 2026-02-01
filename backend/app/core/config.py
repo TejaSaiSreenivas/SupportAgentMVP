@@ -84,7 +84,7 @@ class Settings(BaseSettings):
     # )
     
     GEMINI_MODEL: str = Field(
-        default="gemini-2.0-flash-exp",
+        default="gemini-2.5-flash",
         description="Gemini model name for Vertex AI"
     )
     EMBEDDING_MODEL: str = Field(
