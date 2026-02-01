@@ -1,5 +1,3 @@
-# src/customer_support_system/config/tasks.yaml
-
 query_classification_task:
   description: >
     Analyze the customer's question: "{customer_query}"
@@ -22,10 +20,8 @@ query_classification_task:
     
     CRITICAL: Extract ALL filters from the query:
     - Supplier/vendor names
-    - Amount ranges (min/max)
     - Date ranges (from/to)
-    - Status values (PENDING, APPROVED, PAID, etc.)
-    - Product IDs, order numbers, account IDs
+    - Status values (Pending Creation, Created, etc.)
     - Any other filtering criteria
     
     Consider the conversation context and previous queries from memory to better 
@@ -39,7 +35,6 @@ query_classification_task:
     - Key entities extracted (order numbers, product IDs, account references, etc.)
     - FILTERS extracted from query:
       * supplier_name: extracted supplier/vendor name
-      * min_amount, max_amount: amount range if specified
       * date_from, date_to: date range if specified
       * status: status filter if specified
       * other relevant filters
@@ -50,17 +45,15 @@ query_classification_task:
     {{
       "query_type": "KNOWLEDGE_BASE|REAL_TIME_DATA|HYBRID",
       "confidence": 95,
-      "entities": {{"order_id": "12345", "product": "Widget Pro"}},
+      "entities": {{"invoice_number": "12345", "supplier_name": "Widget Pro"}},
       "filters": {{
-        "supplier_name": "ABC Corp",
+        "supplier_name": "Widget Pro",
         "status": "APPROVED",
         "date_from": "2026-01-01",
-        "date_to": "2026-01-31",
-        "min_amount": 1000,
-        "max_amount": 5000
+        "date_to": "2026-01-31"
       }},
       "data_sources": ["rag", "oracle_db"],
-      "tools_needed": ["invoice_query_tool"],
+      "tools_needed": ["get_invoices"],
       "context_summary": "Customer previously asked about shipping policies",
       "reasoning": "Query contains supplier name, status, and date filters for invoices"
     }}
@@ -102,9 +95,10 @@ knowledge_retrieval_task:
     - query_classification_task
   conditional: "classification_result.query_type in ['KNOWLEDGE_BASE', 'HYBRID']"
 
-database_query_task:
+mcp_query_task:
   description: >
-    Based on the classified query type, retrieve real-time operational data from Oracle database.
+    Based on the classified query type, retrieve real-time operational data from Oracle database 
+    using WinfoBots MCP server tools.
     
     Customer query: "{customer_query}"
     Classification: {classification_result}
@@ -112,62 +106,83 @@ database_query_task:
     
     If query type is REAL_TIME_DATA or HYBRID:
     
-    STEP 1: Choose the RIGHT tool for the query type:
-    - For INVOICES: Use InvoiceQueryTool (JSON filters) - MOST ACCURATE!
-    - For other queries: Use Oracle Database Query Tool with proper SQL syntax
+    STEP 1: Choose the RIGHT WinfoBots tool for the query type:
+    - For invoice counts: Use Invoice Count Tool (winfobots_invoice_count_tool)
+    - For invoice details: Use Invoice Data Tool (winfobots_invoice_data_tool)
+    - For process errors: Use Error Messages Tool (winfobots_error_messages_tool)
+    - For invoice approvals: Use Approve Invoice Tool (winfobots_approve_invoice_tool)
     
-    STEP 2: Apply filters CORRECTLY (critical for accuracy):
+    STEP 2: Prepare JSON input with appropriate filters:
     
-    For InvoiceQueryTool (invoices only):
-    - Input must be valid JSON with available filter keys
-    - Example: {{"supplier_name": "ABC Corp", "status": "APPROVED", "date_from": "2026-01-01", "min_amount": 1000}}
-    - All filters are optional, use only what's needed
-    - Supported statuses: DRAFT, PENDING, APPROVED, PAID, REJECTED, CANCELLED
+    For Invoice Count/Data Tools:
+    - Create JSON with optional filters: status, supplier_name, date, date_range
+    - Example: {{"status": "Created", "supplier_name": "ABC Corp", "date_range": "this_week"}}
+    - Predefined date ranges: today, yesterday, this_week, last_week, this_month, last_month,
+      last_7_days, last_30_days, last_90_days
+    - Custom date range: {{"date_range": ["01-JAN-2026", "31-JAN-2026"]}}
+    - All filters are case-insensitive and support partial matching
     
-    For Oracle Database Query Tool (other tables):
-    - Text filters: WHERE UPPER(SUPPLIER_NAME) LIKE UPPER('%ABC%')
-    - Date filters: WHERE INVOICE_DATE >= TO_DATE('2026-01-01', 'YYYY-MM-DD')
-    - Multiple filters: WHERE condition1 AND condition2 AND condition3
-    - Amount ranges: WHERE AMOUNT BETWEEN 1000 AND 5000
+    For Error Messages Tool:
+    - Create JSON with required fields: process_name, id
+    - Example: {{"process_name": "Invoice Processing", "id": 12345}}
     
-    STEP 3: Execute query ONCE with all filters combined:
-    - Do NOT run separate queries for each filter
-    - Do NOT run the same query multiple times
-    - Verify filter syntax before execution
+    For Approve Invoice Tool:
+    - Create JSON with either id or invoice_number
+    - Example: {{"invoice_number": "INV-001"}} or {{"id": 12345}}
+    
+    STEP 3: Execute the tool with properly formatted JSON input:
+    - Combine ALL filters into a single tool call
+    - Do NOT make multiple calls for the same data with different filters
+    - Verify JSON syntax before calling the tool
+    
+    STEP 4: Interpret and format the results:
+    - If tool returns error, check JSON format and filter values
+    - For count results: Report the total number found
+    - For data results: Present invoices in a clear, structured format
+    - For errors: List all error messages found
+    - For approvals: Confirm success or report any issues
     
     Common query patterns:
-    - Order status: Query ORDERS table with order_id
-    - Account balance: Query ACCOUNTS table with customer_id
-    - Inventory: Query INVENTORY table with product_id
-    - Transaction history: Query TRANSACTIONS table with date range and customer_id
-    - Shipment tracking: Query SHIPMENTS table with tracking_number
-    - Invoices: Use InvoiceQueryTool with JSON filters
+    - "How many invoices from ABC Corp?": Use Invoice Count Tool with supplier filter
+    - "Show me invoices created this week": Use Invoice Data Tool with date_range filter
+    - "What errors occurred for process 12345?": Use Error Messages Tool
+    - "Approve invoice INV-001": Use Approve Invoice Tool
+    - "Show approved invoices from last month": Use Invoice Data Tool with status and date filters
     
     If query type is KNOWLEDGE_BASE only:
     - Skip this task or return placeholder
     
-    Use memory to recall customer identifiers from previous interactions.
+    Use memory to recall relevant invoice numbers, supplier names, or IDs from previous interactions.
   expected_output: >
-    Real-time data results containing:
-    - Query results formatted in human-readable structure
-    - Current status/values for requested information
+    Real-time data results from WinfoBots MCP tools containing:
+    - Tool execution results formatted in human-readable structure
+    - For counts: Total number of invoices matching filters
+    - For data: List of invoices with all fields (Invoice Number, Supplier, Date, Amount, Status)
+    - For errors: All error messages for the specified process
+    - For approvals: Success confirmation or error details
+    - Filters applied and their values
     - Timestamp of data retrieval
     - Any warnings or exceptions encountered
-    - Data completeness indicator
-    - Confirmation that filters were applied correctly
     
     Format as structured data with clear labels:
     ```
-    Order Status for #12345:
-    - Status: In Transit
-    - Shipped Date: 2026-01-28
-    - Expected Delivery: 2026-02-02
-    - Carrier: FedEx
-    - Tracking: 1Z999AA10123456784
-    - Last Update: 2026-01-31 10:30 AM IST
+    Invoice Query Results:
+    Filters Applied: status=Created, supplier_name=ABC Corp, date_range=this_week
     
-    Filters Applied: [status=APPROVED, date_range=2026-01-01 to 2026-01-31]
-    Total Results: 15 invoices found
+    Found 15 invoices:
+    
+    Invoice 1:
+      - Invoice Number: INV-12345
+      - Supplier: ABC CORP
+      - Date: 28-JAN-2026
+      - Amount: $5,000.00
+      - Status: CREATED
+      - Header ID: 12345
+    
+    Invoice 2:
+      ...
+    
+    Retrieved at: 2026-02-01 10:30 AM
     ```
   agent: data_analyst
   context:
