@@ -4,7 +4,7 @@
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 ![Status](https://img.shields.io/badge/status-production--ready-green.svg)
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+
 
 **An enterprise-grade AI customer support system combining multi-agent orchestration, RAG, and real-time data integration to deliver intelligent, context-aware support at scale.**
 
@@ -195,10 +195,10 @@ Upload → Parse → Extract → Chunk → Embed → Index → Search
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                         Client Layer                            │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │   Web App    │  │  Mobile App  │  │  API Client  │         │
-│  │   (React)    │  │  (Flutter)   │  │   (Python)   │         │
-│  └──────────────┘  └──────────────┘  └──────────────┘         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐           │
+│  │   Web App    │  │  Mobile App  │  │  API Client  │           │
+│  │   (React)    │  │  (Flutter)   │  │   (Python)   │           │
+│  └──────────────┘  └──────────────┘  └──────────────┘           │
 └─────────────────────────────────────────────────────────────────┘
                               ↓ HTTPS/REST
 ┌─────────────────────────────────────────────────────────────────┐
@@ -211,48 +211,48 @@ Upload → Parse → Extract → Chunk → Embed → Index → Search
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                  Multi-Agent Orchestration Layer                │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │                    CrewAI Agents                         │  │
-│  │  ┌────────────┐  ┌────────────┐  ┌──────────────┐      │  │
-│  │  │  Support   │  │ Knowledge  │  │     Data     │      │  │
-│  │  │Coordinator │→ │ Specialist │  │   Analyst    │      │  │
-│  │  │            │  │            │  │              │      │  │
-│  │  │ • Route    │  │ • RAG      │  │ • SQL Query  │      │  │
-│  │  │ • Classify │  │ • Search   │  │ • Real-time  │      │  │
-│  │  │ • Synth.   │  │ • Retrieve │  │ • Format     │      │  │
-│  │  └────────────┘  └────────────┘  └──────────────┘      │  │
-│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │                    CrewAI Agents                         │   │
+│  │  ┌────────────┐  ┌────────────┐  ┌──────────────┐        │   │
+│  │  │  Support   │  │ Knowledge  │  │     Data     │        │   │
+│  │  │Coordinator │→ │ Specialist │  │   Analyst    │        │   │
+│  │  │            │  │            │  │              │        │   │
+│  │  │ • Route    │  │ • RAG      │  │ • SQL Query  │        │   │
+│  │  │ • Classify │  │ • Search   │  │ • Real-time  │        │   │
+│  │  │ • Synth.   │  │ • Retrieve │  │ • Format     │        │   │
+│  │  └────────────┘  └────────────┘  └──────────────┘        │   │
+│  └──────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Business Logic Layer                       │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │         │
-│  │              │  │              │  │              │         │
-│  │ • Embed      │  │ • Oracle DB  │  │ • Redis Ops  │         │
-│  │ • Search     │  │ • Schema     │  │ • TTL Mgmt   │         │
-│  │ • Generate   │  │ • Query Exec │  │ • Eviction   │         │
-│  └──────────────┘  └──────────────┘  └──────────────┘         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐           │
+│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │           │
+│  │              │  │              │  │              │           │
+│  │ • Embed      │  │ • Oracle DB  │  │ • Redis Ops  │           │
+│  │ • Search     │  │ • Schema     │  │ • TTL Mgmt   │           │
+│  │ • Generate   │  │ • Query Exec │  │ • Eviction   │           │
+│  └──────────────┘  └──────────────┘  └──────────────┘           │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Data Persistence Layer                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │   Oracle DB  │  │   Qdrant     │  │    Redis     │         │
-│  │              │  │  Vector DB   │  │    Cache     │         │
-│  │ • Users      │  │ • Embeddings │  │ • Schemas    │         │
-│  │ • Projects   │  │ • Documents  │  │ • FAQ Cache  │         │
-│  │ • Real-time  │  │ • Metadata   │  │ • Sessions   │         │
-│  └──────────────┘  └──────────────┘  └──────────────┘         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐           │
+│  │   Oracle DB  │  │   Qdrant     │  │    Redis     │           │
+│  │              │  │  Vector DB   │  │    Cache     │           │
+│  │ • Users      │  │ • Embeddings │  │ • Schemas    │           │
+│  │ • Projects   │  │ • Documents  │  │ • FAQ Cache  │           │
+│  │ • Real-time  │  │ • Metadata   │  │ • Sessions   │           │
+│  └──────────────┘  └──────────────┘  └──────────────┘           │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                      External Services                          │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │              Google Cloud Vertex AI                      │  │
-│  │  • gemini-2.0-flash-exp (Text Generation)               │  │
-│  │  • text-embedding-004 (Vector Embeddings)               │  │
-│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              Google Cloud Vertex AI                      │   │
+│  │  • gemini-2.0-flash-exp (Text Generation)                │   │
+│  │  • text-embedding-004 (Vector Embeddings)                │   │
+│  └──────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 

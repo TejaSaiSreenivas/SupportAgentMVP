@@ -35,9 +35,13 @@ class Settings(BaseSettings):
         ...,
         description="DB password"
     )
-    DSN: str = Field(
+    # DSN: str = Field(
+    #     ...,
+    #     description='Data source name'
+    # )
+    CONNECTION_STRING: str = Field(
         ...,
-        description='Data source name'
+        description="Oracle DB connection string."
     )
     MIN_POOL: int = Field(
         default=2,
@@ -48,18 +52,17 @@ class Settings(BaseSettings):
         description="Maximum number of connections in the pool"
     )
 
-    # ============= Qdrant Vector Database =============
-    QDRANT_URL: str = Field(
-        default="http://localhost:6333",
-        description="Qdrant vector database URL"
-    )
-    QDRANT_COLLECTION_NAME: str = Field(
-        default="documents",
-        description="Qdrant collection name for document embeddings"
-    )
-    QDRANT_VECTOR_SIZE: int = Field(
+    # ============= Oracle AI Vector Search =============
+    VECTOR_SIZE: int = Field(
         default=768,
-        description="Vector embedding dimension size"
+        description="Embedding vector dimension (must match the embedding model output)"
+    )
+
+    # ============ LLM Provider Selection ============
+    USE_VERTEX_AI: bool = Field(
+        default=True,
+        description="If True, use Vertex AI for embeddings and generation. "
+                    "If False, use Google GenAI SDK with GOOGLE_API_KEY."
     )
 
     # ============ Vertex AI ============="
@@ -76,20 +79,18 @@ class Settings(BaseSettings):
         description="Path to GCP service account JSON key file for Vertex AI authentication"
     )
 
-    # ============ Google Generative AI (Gemini via Vertex AI) ============
-    # OLD: Using API Key (genai)
-    # GOOGLE_API_KEY: str = Field(
-    #     ...,
-    #     description="Google Generative AI API Key for Gemini"
-    # )
-    
+    # ============ Google Generative AI (Gemini) ============
+    GOOGLE_API_KEY: str = Field(
+        default="",
+        description="Google GenAI API Key — required when USE_VERTEX_AI=False"
+    )
     GEMINI_MODEL: str = Field(
         default="gemini-2.5-flash",
         description="Gemini model name for Vertex AI"
     )
     EMBEDDING_MODEL: str = Field(
         default="text-embedding-004",
-        description="Google Vertex AI text embedding model"
+        description="Embedding model name (Vertex AI or Google GenAI)"
     )
 
     # =========== Storage =============

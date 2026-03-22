@@ -191,7 +191,7 @@ def get_error_messages(
         (ORDER BY ERROR_MESSAGE) AS ERRORS
         FROM WB_PROCESS_ERR_MSG WHERE 
         PROCESS_NAME LIKE '%{process_name_pattern}%'
-        AND PROCESS_ID={id}
+        AND TABLE_ID={id}
         '''
 
         cursor.execute(query)
@@ -240,7 +240,7 @@ def approve_invoice(
         cursor = db.cursor()
 
         query = f"""
-        UPDATE IA_INVOICE_HEADER_FUSION SET STATUS = 'PENDING CREATION'
+        UPDATE IA_INVOICE_HEADER_FUSION SET STATUS = 'Pending Creation'
         WHERE {filter_clause}
         """
 

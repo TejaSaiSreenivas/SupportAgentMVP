@@ -518,7 +518,7 @@ function MembersModal({
                               Joined {user.creation_date ? new Date(user.creation_date).toLocaleDateString() : 'N/A'}
                             </span>
                             <span className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">
-                              Member
+                              Owner
                             </span>
                           </div>
                         </div>

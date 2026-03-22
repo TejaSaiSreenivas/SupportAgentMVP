@@ -12,24 +12,23 @@ import logging
 
 from app.models.user import UserDB
 from app.api.deps import get_current_user
-from app.agent.support_agent import CustomerSupportCrew, create_support_crew
-import logging
+from app.agent.support_agent import SupportAgent, create_support_agent
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix='/chat', tags=["chat"])
 
-# Global crew instance
-_crew_instance: Optional[CustomerSupportCrew] = None
+# Global agent instance
+_agent_instance: Optional[SupportAgent] = None
 
 
-def get_crew() -> CustomerSupportCrew:
-    """Get or create the support crew instance"""
-    global _crew_instance
-    if _crew_instance is None:
-        _crew_instance = create_support_crew()
-        logger.info("CustomerSupportCrew initialized")
-    return _crew_instance
+def get_agent() -> SupportAgent:
+    """Get or create the support agent instance."""
+    global _agent_instance
+    if _agent_instance is None:
+        _agent_instance = create_support_agent()
+        logger.info("SupportAgent initialized")
+    return _agent_instance
 
 @router.post(
     "/",
@@ -43,26 +42,21 @@ async def chat(
     current_user: UserDB = Depends(get_current_user)
 ) -> StreamingResponse:
     """
-    Chat endpoint with intelligent support agent.
+    Chat endpoint with RAG-powered support agent.
     
     **Process:**
     1. Verify user has access to the specified project
-    2. Agent analyzes query and classifies type (Knowledge Base, Real-Time Data, or Hybrid)
-    3. Routes to appropriate tools:
-       - Knowledge Base queries → RAG (Qdrant + Gemini embeddings)
-       - Real-time data queries → Oracle Database
-       - Hybrid queries → Both RAG and Oracle DB
-    4. Response synthesizer combines results
-    5. Returns comprehensive answer
+    2. Retrieve relevant documents from Oracle AI Vector Search (scoped to project)
+    3. Generate an answer using the configured LLM (Vertex AI or Google GenAI)
+    4. Stream the response back
     
     **Query Parameters:**
     - **query**: Your question (required)
     - **project_id**: Project ID to search documents in (required)
     
     **Examples:**
-    - "What is your refund policy?" → Uses RAG
-    - "What is the status of order #12345?" → Uses Oracle DB
-    - "My order is delayed, what is your policy?" → Uses both
+    - "What is your refund policy?" → searches project knowledge base
+    - "How do I reset my password?" → searches project knowledge base
     """
     try:
         logger.info(f"Chat request from user {current_user.id} (project {project_id}): {query[:100]}")
@@ -80,17 +74,17 @@ async def chat(
         # Get crew instance and process query
         def generate():
             try:
-                crew = get_crew()
-                
-                # Process query through the agent crew
-                result = crew.process_query(
+                agent = get_agent()
+
+                # Process query through the RAG agent
+                result = agent.process_query(
                     customer_query=query,
                     project_id=project_id,
                     user_context={
                         "user_id": current_user.id,
                         "user_email": current_user.email,
-                        "user_name": f"{current_user.first_name} {current_user.last_name or ''}".strip()
-                    }
+                        "user_name": f"{current_user.first_name} {current_user.last_name or ''}".strip(),
+                    },
                 )
                 
                 if result["success"]:

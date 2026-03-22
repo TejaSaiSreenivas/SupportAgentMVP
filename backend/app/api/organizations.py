@@ -75,7 +75,7 @@ async def create_organization(
         # Assign creator to organization with Owner role
         cursor.execute(
             """
-            INSERT INTO user_organizations_all (org_id, user_id, assigned_date, role)
+            INSERT INTO usr_orgs_all (org_id, user_id, assigned_date, role)
             VALUES (:1, :2, CURRENT_TIMESTAMP, 'Owner')
             """,
             [org_id, current_user.id]

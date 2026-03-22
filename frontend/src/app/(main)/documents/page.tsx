@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDocuments } from '@/hooks/useFetch';
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTimes, faTrash, faFile, faCloudUploadAlt } from '@fortawesome/free-solid-svg-icons';
+import { faTimes, faTrash, faFile, faCloudUploadAlt, faSpinner, faFileArrowUp } from '@fortawesome/free-solid-svg-icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -138,7 +138,9 @@ export default function DocumentsPage() {
             </div>
           )}
           <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-gray-50 hover:border-gray-400 transition-all">
-            <div className="text-5xl mb-3">📤</div>
+            <div className="text-5xl mb-3">
+              <FontAwesomeIcon icon={faCloudUploadAlt} className="text-gray-600 w-5 h-5" />
+            </div>
             <p className="text-gray-600 mb-4">Drag and drop your files here or click to browse</p>
             <label className="inline-block">
               <button
@@ -147,7 +149,18 @@ export default function DocumentsPage() {
                 disabled={isUploading}
                 className="bg-slate-700 text-white px-6 py-2.5 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-all text-sm font-medium"
               >
-                {isUploading ? '⏳ Uploading...' : '📁 Choose File'}
+                {/* {isUploading ? '⏳ Uploading...' : '📁 Choose File'} */}
+                {isUploading ? (
+                  <>
+                    <FontAwesomeIcon icon={faSpinner} className="w-4 h-4" spin />
+                    Uploading...
+                  </>
+                ) : (
+                  <>
+                    <FontAwesomeIcon icon={faFileArrowUp} className="w-4 h-4" />
+                    Choose File
+                  </>
+                )}
               </button>
               <input
                 ref={fileInputRef}

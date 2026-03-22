@@ -87,7 +87,7 @@ async def create_project(
         # Assign creator to the project as admin
         cursor.execute(
             """
-            INSERT INTO user_projects_all 
+            INSERT INTO usr_projects_all 
             (user_id, project_id, assigned_date, role)
             VALUES 
             (:1, :2, CURRENT_TIMESTAMP, 'admin')
@@ -234,7 +234,7 @@ async def get_project(
             """
             SELECT u.user_id, u.email, u.first_name, u.last_name, u.creation_date, u.last_login
             FROM app_users_all u
-            INNER JOIN user_projects_all up ON u.user_id = up.user_id
+            INNER JOIN usr_projects_all up ON u.user_id = up.user_id
             WHERE up.project_id = :1
             ORDER BY up.assigned_date
             """,
@@ -458,7 +458,7 @@ async def assign_user_to_project(
         # Assign user to project
         cursor.execute(
             """
-            INSERT INTO user_projects_all 
+            INSERT INTO usr_projects_all 
             (user_id, project_id, assigned_date, role)
             VALUES 
             (:1, :2, CURRENT_TIMESTAMP, :3)
@@ -513,7 +513,7 @@ async def remove_user_from_project(
         # Remove user from project
         cursor.execute(
             """
-            DELETE FROM user_projects_all 
+            DELETE FROM usr_projects_all 
             WHERE user_id = :1 AND project_id = :2
             """,
             [user_id, project_id]
@@ -629,7 +629,7 @@ async def upload_document(
             f"to project {project_id} by user {current_user.id}"
         )
         
-        # Process document and ingest embeddings into Qdrant
+        # Process document and ingest embeddings into Oracle AI Vector Search
         try:
             RAGService.process_and_ingest_document(
                 file_path=str(file_path),
@@ -677,7 +677,7 @@ async def delete_document_by_id(
 ):
     """
     Delete a document from a project by document ID.
-    Deletes file from filesystem, embeddings from Qdrant, and record from database.
+    Deletes file from filesystem, embeddings from Oracle, and record from database.
     
     Args:
         project_id: Project ID the document belongs to
@@ -742,13 +742,13 @@ async def delete_document_by_id(
         else:
             logger.warning(f"File not found at path: {doc_path}")
         
-        # Delete embeddings from Qdrant
+        # Delete embeddings from Oracle AI Vector Search
         try:
             RAGService.delete_document(doc_id, project_id)
             logger.info(f"Deleted embeddings for document {doc_id}")
         except Exception as e:
             logger.error(f"Error deleting embeddings: {e}")
-            # Continue even if Qdrant deletion fails
+            # Continue even if Oracle vector deletion fails
         
         logger.info(f"Deleted document {doc_id} ({doc_name}) from project {project.name}")
         

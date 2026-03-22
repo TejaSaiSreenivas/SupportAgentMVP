@@ -81,7 +81,8 @@ async def get_user_by_id(user_id: int) -> Optional[UserDB]:
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT user_id, email, first_name, last_name, password, creation_date, last_login FROM app_users_all WHERE user_id = :1",
+            "SELECT user_id, email, first_name, last_name, password, creation_date, last_login " \
+            "FROM app_users_all WHERE user_id = :1",
             [user_id]
         )
         row = cursor.fetchone()
@@ -116,7 +117,8 @@ async def get_user_by_email(email: str) -> Optional[UserDB]:
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT user_id, email, first_name, last_name, password, creation_date, last_login FROM app_users_all WHERE email = :1",
+            "SELECT user_id, email, first_name, last_name, password, creation_date, last_login " \
+            "FROM app_users_all WHERE email = :1",
             [email]
         )
         row = cursor.fetchone()
@@ -155,7 +157,7 @@ async def get_organization_by_user_id(user_id: int) -> List[OrganizationDB]:
             """
             SELECT o.org_id, o.name, o.creation_date
             FROM app_organizations_all o
-            INNER JOIN user_organizations_all uo ON o.org_id = uo.org_id
+            INNER JOIN usr_orgs_all uo ON o.org_id = uo.org_id
             WHERE uo.user_id = :1
             ORDER BY uo.assigned_date DESC
             """,
@@ -344,7 +346,7 @@ async def get_user_projects(user_id: int) -> List[ProjectDB]:
             SELECT p.project_id, p.name, p.description, p.organization_id, p.creation_date,
                    p.start_date, p.end_date, p.is_active
             FROM app_projects_all p
-            INNER JOIN user_projects_all up ON p.project_id = up.project_id
+            INNER JOIN usr_projects_all up ON p.project_id = up.project_id
             WHERE up.user_id = :1
             ORDER BY up.assigned_date DESC
             """,
@@ -390,7 +392,7 @@ async def verify_user_has_project_access(
         cursor.execute(
             """
             SELECT COUNT(*) 
-            FROM user_projects_all 
+            FROM usr_projects_all 
             WHERE user_id = :1 AND project_id = :2
             """,
             [user_id, project_id]

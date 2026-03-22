@@ -12,7 +12,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Enable thick mode
-oracledb.init_oracle_client()
+# oracledb.init_oracle_client()
 
 class OracleDatabase:
     '''
@@ -36,9 +36,11 @@ class OracleDatabase:
             cls._pool = oracledb.create_pool(
                 user=settings.DB_USER,
                 password=settings.DB_PASSWORD,
-                dsn=settings.DSN,
+                dsn=settings.CONNECTION_STRING,
                 min=settings.MIN_POOL,
                 max=settings.MAX_POOL,
+                wallet_location="C:\\OWallet",
+			    wallet_password="Gowtham@123#"
             )
             logger.info("Oracle connection pool initialized successfully")
         except Exception as e:

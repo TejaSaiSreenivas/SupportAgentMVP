@@ -35,7 +35,7 @@ async def lifespan(app: FastAPI):
         await init_db()
         logger.info("Database initialized")
         
-        # Initialize RAG service (Qdrant + Gemini)
+        # Initialize RAG service (Oracle AI Vector Search + LLM provider)
         RAGService.initialize()
         logger.info("RAG service initialized")
         

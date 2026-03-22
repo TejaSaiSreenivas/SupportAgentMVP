@@ -30,73 +30,73 @@ The Support Agent Backend is an enterprise-grade AI-powered customer support sys
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                          PRESENTATION LAYER                         │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │
-│  │   Frontend   │  │  Mobile App  │  │  API Client  │            │
-│  │   (React)    │  │              │  │              │            │
-│  └──────────────┘  └──────────────┘  └──────────────┘            │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐               │
+│  │   Frontend   │  │  Mobile App  │  │  API Client  │               │
+│  │   (React)    │  │              │  │              │               │
+│  └──────────────┘  └──────────────┘  └──────────────┘               │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓ HTTPS/WebSocket
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         API GATEWAY LAYER                           │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │                       FastAPI Server                         │  │
-│  │  - CORS Middleware                                           │  │
-│  │  - Authentication Middleware (JWT)                           │  │
-│  │  - Rate Limiting (Future)                                    │  │
-│  │  - Request Validation (Pydantic)                             │  │
-│  └──────────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │                       FastAPI Server                         │   │
+│  │  - CORS Middleware                                           │   │
+│  │  - Authentication Middleware (JWT)                           │   │
+│  │  - Rate Limiting (Future)                                    │   │
+│  │  - Request Validation (Pydantic)                             │   │
+│  └──────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                      APPLICATION LAYER                              │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │
-│  │  Auth API    │  │ Projects API │  │  Users API   │            │
-│  ├──────────────┤  ├──────────────┤  ├──────────────┤            │
-│  │Organizations │  │   Chat API   │  │  Health API  │            │
-│  └──────────────┘  └──────────────┘  └──────────────┘            │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐               │
+│  │  Auth API    │  │ Projects API │  │  Users API   │               │
+│  ├──────────────┤  ├──────────────┤  ├──────────────┤               │
+│  │Organizations │  │   Chat API   │  │  Health API  │               │
+│  └──────────────┘  └──────────────┘  └──────────────┘               │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                    BUSINESS LOGIC LAYER                             │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │              CrewAI Multi-Agent Orchestration                │  │
-│  │  ┌────────────────┐  ┌────────────────┐  ┌──────────────┐  │  │
-│  │  │    Support     │  │   Knowledge    │  │     Data     │  │  │
-│  │  │  Coordinator   │  │   Specialist   │  │   Analyst    │  │  │
-│  │  │                │  │                │  │              │  │  │
-│  │  │ - Route query  │  │ - RAG search   │  │ - SQL query  │  │  │
-│  │  │ - Synthesize   │  │ - Doc retrieval│  │ - Real-time  │  │  │
-│  │  │ - Context mgmt │  │ - Semantic     │  │   data       │  │  │
-│  │  └────────────────┘  └────────────────┘  └──────────────┘  │  │
-│  └──────────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │              CrewAI Multi-Agent Orchestration                │   │
+│  │  ┌────────────────┐  ┌────────────────┐  ┌──────────────┐    │   │
+│  │  │    Support     │  │   Knowledge    │  │     Data     │    │   │
+│  │  │  Coordinator   │  │   Specialist   │  │   Analyst    │    │   │
+│  │  │                │  │                │  │              │    │   │
+│  │  │ - Route query  │  │ - RAG search   │  │ - SQL query  │    │   │
+│  │  │ - Synthesize   │  │ - Doc retrieval│  │ - Real-time  │    │   │
+│  │  │ - Context mgmt │  │ - Semantic     │  │   data       │    │   │
+│  │  └────────────────┘  └────────────────┘  └──────────────┘    │   │
+│  └──────────────────────────────────────────────────────────────┘   │
 │                                                                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │
-│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │            │
-│  │              │  │              │  │              │            │
-│  │ - Embeddings │  │ - Oracle DB  │  │ - Redis Ops  │            │
-│  │ - Search     │  │ - Semantic   │  │ - TTL mgmt   │            │
-│  │ - Generation │  │   schema     │  │ - FAQ cache  │            │
-│  └──────────────┘  └──────────────┘  └──────────────┘            │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐               │
+│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │               │
+│  │              │  │              │  │              │               │
+│  │ - Embeddings │  │ - Oracle DB  │  │ - Redis Ops  │               │
+│  │ - Search     │  │ - Semantic   │  │ - TTL mgmt   │               │
+│  │ - Generation │  │   schema     │  │ - FAQ cache  │               │
+│  └──────────────┘  └──────────────┘  └──────────────┘               │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                      DATA ACCESS LAYER                              │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │
-│  │   Oracle DB  │  │   Qdrant     │  │    Redis     │            │
-│  │              │  │  Vector DB   │  │    Cache     │            │
-│  │ - User data  │  │ - Embeddings │  │ - Schemas    │            │
-│  │ - Projects   │  │ - Documents  │  │ - FAQ cache  │            │
-│  │ - Real-time  │  │ - Similarity │  │ - Sessions   │            │
-│  └──────────────┘  └──────────────┘  └──────────────┘            │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐               │
+│  │   Oracle DB  │  │   Qdrant     │  │    Redis     │               │
+│  │              │  │  Vector DB   │  │    Cache     │               │
+│  │ - User data  │  │ - Embeddings │  │ - Schemas    │               │
+│  │ - Projects   │  │ - Documents  │  │ - FAQ cache  │               │
+│  │ - Real-time  │  │ - Similarity │  │ - Sessions   │               │
+│  └──────────────┘  └──────────────┘  └──────────────┘               │
 └─────────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                      EXTERNAL SERVICES                              │
-│  ┌──────────────────────────────────────────────────────────────┐  │
-│  │              Google Cloud Vertex AI                          │  │
-│  │  - gemini-2.0-flash-exp (Generation)                         │  │
-│  │  - text-embedding-004 (Embeddings)                           │  │
-│  └──────────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │              Google Cloud Vertex AI                          │   │
+│  │  - gemini-2.5-flash (Generation)                             │   │
+│  │  - text-embedding-004 (Embeddings)                           │   │
+│  └──────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -256,7 +256,7 @@ Query Process:
 
 **6. Answer Generation**
 ```python
-Model: gemini-2.0-flash-exp
+Model: gemini-2.5-flash
 Input: Query + Retrieved context
 Process:
   1. Construct prompt with context
@@ -423,7 +423,7 @@ User Query → JWT Auth → Project Context
            ↓                                  ↓
        Cache                              Cache
            ↓                                  ↓
-              └───────────────┬───────────────┘
+           └──────────────────┬───────────────┘
                               ↓
                     Synthesize Response
                               ↓
@@ -476,7 +476,7 @@ LangChain 0.3.19
 
 Google Cloud AI Platform 1.135.0
 ├── Vertex AI API
-├── gemini-2.0-flash-exp (generation)
+├── gemini-2.5-flash- (generation)
 └── text-embedding-004 (embeddings)
 ```
 
@@ -795,18 +795,18 @@ Workstation
                     ↓
 ┌─────────────────────────────────────────────┐
 │         API Servers (Auto-Scaling)          │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐ │
-│  │ FastAPI  │  │ FastAPI  │  │ FastAPI  │ │
-│  │ Instance │  │ Instance │  │ Instance │ │
-│  └──────────┘  └──────────┘  └──────────┘ │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
+│  │ FastAPI  │  │ FastAPI  │  │ FastAPI  │   │
+│  │ Instance │  │ Instance │  │ Instance │   │
+│  └──────────┘  └──────────┘  └──────────┘   │
 └─────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────┐
 │              Managed Services               │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐ │
-│  │  Redis   │  │ Qdrant   │  │ Oracle   │ │
-│  │  Cloud   │  │  Cloud   │  │    RDS   │ │
-│  └──────────┘  └──────────┘  └──────────┘ │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
+│  │  Redis   │  │ Qdrant   │  │ Oracle   │   │
+│  │  Cloud   │  │  Cloud   │  │    RDS   │   │
+│  └──────────┘  └──────────┘  └──────────┘   │
 └─────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────┐

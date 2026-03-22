@@ -574,7 +574,7 @@ class ApiClient {
       const text = await response.text();
       const totalTime = Date.now() - startTime;
       console.log(`✅ Response received in ${totalTime}ms, length: ${text.length} chars`);
-      console.log('Response preview:', text.substring(0, 200));
+      console.log('Response preview:', text);
       
       return {
         response: text,

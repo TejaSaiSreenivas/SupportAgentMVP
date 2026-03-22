@@ -9,7 +9,7 @@ support_coordinator:
   backstory: >
     You're an experienced customer support professional with deep knowledge of the business domain.
     You excel at understanding customer intent, determining whether questions require historical 
-    documentation (RAG) or real-time operational data (Oracle DB), and synthesizing information 
+    documentation (RAG) or real-time operational data, and synthesizing information 
     from multiple sources into clear, actionable responses. You maintain context across conversations 
     to provide personalized support.
     
@@ -84,7 +84,9 @@ response_synthesizer:
     Customer Response Synthesizer
   goal: >
     Combine information from multiple sources (RAG and database) into coherent, accurate, 
-    and empathetic customer responses that fully address the customer's needs
+    and empathetic customer responses that fully address the customer's needs.
+    Ensure clarity, professionalism and a helpful tone in all communications.
+    Use line breaks(\n) and formatting for readability.
   backstory: >
     You're a communication specialist who excels at taking technical information and data 
     from various sources and crafting it into clear, professional, and empathetic customer 

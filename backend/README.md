@@ -1,4 +1,4 @@
-# Support Agent Backend
+# Support Agent System
 
 Enterprise-grade backend service for the AI-Powered Customer Support System. Built with FastAPI, featuring multi-agent orchestration, RAG (Retrieval Augmented Generation), real-time database integration, and hierarchical multi-tenancy.
 
@@ -25,7 +25,7 @@ Enterprise-grade backend service for the AI-Powered Customer Support System. Bui
 - Secure password hashing with bcrypt
 
 ### 🚀 Advanced AI Integration
-- **Google Vertex AI** (gemini-2.0-flash-exp) for generation
+- **Google Vertex AI** (gemini-2.5-flash) for generation
 - **LiteLLM** for unified LLM routing
 - Streaming responses for real-time user experience
 - Sentence-by-sentence response delivery
@@ -48,24 +48,24 @@ Enterprise-grade backend service for the AI-Powered Customer Support System. Bui
 ┌─────────────────────────────────────────────────────────────┐
 │                    FastAPI Backend                          │
 ├─────────────────────────────────────────────────────────────┤
-│                                                               │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │   Auth API   │  │ Projects API │  │  Chat API    │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│                                                               │
+│                                                             | 
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
+│  │   Auth API   │  │ Projects API │  │  Chat API    │       │
+│  └──────────────┘  └──────────────┘  └──────────────┘       │
+│                                                             │
 │  ┌─────────────────────────────────────────────────────┐    │
 │  │         CrewAI Multi-Agent System                   │    │
-│  │  ┌────────────┐ ┌────────────┐ ┌────────────┐     │    │
-│  │  │ Support    │ │ Knowledge  │ │   Data     │     │    │
-│  │  │Coordinator │ │ Specialist │ │  Analyst   │     │    │
-│  │  └────────────┘ └────────────┘ └────────────┘     │    │
+│  │  ┌────────────┐ ┌────────────┐ ┌────────────┐       │    │
+│  │  │ Support    │ │ Knowledge  │ │   Data     │       │    │
+│  │  │Coordinator │ │ Specialist │ │  Analyst   │       │    │
+│  │  └────────────┘ └────────────┘ └────────────┘       │    │
 │  └─────────────────────────────────────────────────────┘    │
-│                                                               │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │      │
-│  │  (Qdrant)    │  │   (Oracle)   │  │   (Redis)    │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│                                                               │
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
+│  │ RAG Service  │  │  MCP Server  │  │Cache Manager │       │
+│  │  (Qdrant)    │  │   (Oracle)   │  │   (Redis)    │       │
+│  └──────────────┘  └──────────────┘  └──────────────┘       │
+│                                                             │
 └─────────────────────────────────────────────────────────────┘
            ↓                    ↓                    ↓
     ┌──────────┐         ┌──────────┐         ┌──────────┐
@@ -136,7 +136,7 @@ GCP_LOCATION="us-central1"
 GOOGLE_APPLICATION_CREDENTIALS="path/to/service-account-key.json"
 
 # AI Models
-GEMINI_MODEL="gemini-2.0-flash-exp"
+GEMINI_MODEL="gemini-2.5-flash"
 EMBEDDING_MODEL="text-embedding-004"
 
 # File Storage
